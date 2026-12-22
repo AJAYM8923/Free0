@@ -47,6 +47,7 @@ def user_conversations_queryset(user):
             "exchange_request__receiver__profile",
             "exchange_request__requested_item",
         )
+        .prefetch_related("exchange_request__requested_item__images")
         .annotate(
             last_message_content=Subquery(latest_msg.values("content")[:1]),
             last_message_at=Subquery(latest_msg.values("created_at")[:1]),

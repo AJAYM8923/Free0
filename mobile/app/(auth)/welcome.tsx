@@ -1,11 +1,12 @@
 import { useRouter } from 'expo-router';
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Image, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { AppButton } from '../../components/ui/AppButton';
-import { colors, radius, spacing, typography } from '../../constants/theme';
+import { Free0Logo } from '../../components/ui/Free0Logo';
+import { colors, fonts, spacing, typography } from '../../constants/theme';
 
-const HIGHLIGHTS = ['Swap', 'Give Away', 'Local Reuse'] as const;
+const WELCOME_ART = require('../../assets/welcome-art.png');
 
 export default function WelcomeScreen() {
   const router = useRouter();
@@ -14,37 +15,33 @@ export default function WelcomeScreen() {
     <SafeAreaView style={styles.safeArea}>
       <ScrollView
         contentContainerStyle={styles.container}
-        keyboardShouldPersistTaps="handled"
+        showsVerticalScrollIndicator={false}
       >
-        <View style={styles.hero}>
-          <View style={styles.brandMark} accessibilityLabel="Free0 logo">
-            <Text style={styles.brandMarkText}>F0</Text>
-          </View>
+        <View style={styles.topLogo}>
+          <Free0Logo />
+        </View>
 
-          <Text style={styles.title}>Free0</Text>
-          <Text style={styles.tagline}>Give. Get. Reuse.</Text>
+        <View style={styles.artWrap}>
+          <Image source={WELCOME_ART} style={styles.art} resizeMode="contain" />
+        </View>
 
-          <Text style={styles.description}>
-            Swap items you no longer use or give them away to neighbors nearby.
-            No money involved — just practical community reuse.
+        <View style={styles.copy}>
+          <Text style={styles.headline}>
+            Give. Get. <Text style={styles.headlineAccent}>Reuse.</Text>
           </Text>
-
-          <View style={styles.pillRow}>
-            {HIGHLIGHTS.map((label) => (
-              <View key={label} style={styles.pill}>
-                <Text style={styles.pillText}>{label}</Text>
-              </View>
-            ))}
-          </View>
+          <Text style={styles.subtitle}>
+            Swap things you no longer use or give them to a neighbour. No money needed.
+          </Text>
         </View>
 
         <View style={styles.actions}>
           <AppButton
-            label="Create Account"
+            label="Create account"
+            trailingArrow
             onPress={() => router.push('/(auth)/register')}
           />
           <AppButton
-            label="Log In"
+            label="Log in"
             variant="secondary"
             onPress={() => router.push('/(auth)/login')}
           />
@@ -62,65 +59,47 @@ const styles = StyleSheet.create({
   container: {
     flexGrow: 1,
     justifyContent: 'space-between',
-    paddingHorizontal: spacing.xl,
-    paddingTop: spacing.xxl * 2,
-    paddingBottom: spacing.xl,
+    paddingHorizontal: spacing.gutter,
+    paddingTop: spacing.lg,
+    paddingBottom: spacing.xxl,
   },
-  hero: {
+  topLogo: {
     alignItems: 'center',
+    paddingTop: spacing.xs,
   },
-  brandMark: {
-    width: 72,
-    height: 72,
-    borderRadius: radius.xl,
-    backgroundColor: colors.primary,
+  artWrap: {
     alignItems: 'center',
     justifyContent: 'center',
+    marginVertical: spacing.lg,
+  },
+  art: {
+    width: '100%',
+    height: 300,
+    maxWidth: 340,
+  },
+  copy: {
+    alignItems: 'center',
+    gap: spacing.md,
     marginBottom: spacing.xl,
   },
-  brandMarkText: {
-    color: colors.white,
-    fontSize: 28,
-    fontWeight: '700',
-    letterSpacing: -0.5,
+  headline: {
+    fontFamily: fonts.bold,
+    fontSize: 38,
+    lineHeight: 44,
+    letterSpacing: -0.9,
+    color: colors.textPrimary,
+    textAlign: 'center',
   },
-  title: {
-    ...typography.display,
-    color: colors.secondary,
-  },
-  tagline: {
-    ...typography.subtitle,
+  headlineAccent: {
     color: colors.primary,
-    marginTop: spacing.xs,
-    marginBottom: spacing.lg,
   },
-  description: {
+  subtitle: {
     ...typography.body,
     color: colors.textSecondary,
     textAlign: 'center',
-    maxWidth: 320,
-  },
-  pillRow: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    justifyContent: 'center',
-    gap: spacing.sm,
-    marginTop: spacing.xl,
-  },
-  pill: {
-    backgroundColor: colors.surfaceMuted,
-    borderColor: colors.border,
-    borderWidth: 1,
-    borderRadius: radius.pill,
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.xs + 2,
-  },
-  pillText: {
-    ...typography.label,
-    color: colors.secondary,
+    maxWidth: 310,
   },
   actions: {
     gap: spacing.md,
-    marginTop: spacing.xxl,
   },
 });

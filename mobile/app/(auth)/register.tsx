@@ -16,8 +16,9 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { AppButton } from '../../components/ui/AppButton';
 import { AppInput } from '../../components/ui/AppInput';
 import { ErrorBanner } from '../../components/ui/ErrorBanner';
+import { Free0Logo } from '../../components/ui/Free0Logo';
 import { ScreenHeader } from '../../components/ui/ScreenHeader';
-import { colors, spacing, typography } from '../../constants/theme';
+import { colors, fonts, spacing, typography } from '../../constants/theme';
 import { RegisterFormValues, registerSchema } from '../../features/auth/schemas';
 import { registerUser } from '../../services/auth';
 import { getApiErrorMessage } from '../../services/errors';
@@ -64,7 +65,7 @@ export default function RegisterScreen() {
 
   return (
     <SafeAreaView style={styles.safeArea}>
-      <ScreenHeader title="Create Account" />
+      <ScreenHeader rightSlot={<Free0Logo size="sm" />} />
       <KeyboardAvoidingView
         style={styles.flex}
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
@@ -72,12 +73,11 @@ export default function RegisterScreen() {
         <ScrollView
           contentContainerStyle={styles.container}
           keyboardShouldPersistTaps="handled"
+          showsVerticalScrollIndicator={false}
         >
           <View style={styles.intro}>
             <Text style={styles.heading}>Join Free0</Text>
-            <Text style={styles.subtitle}>
-              Give unused things a second life with neighbors nearby.
-            </Text>
+            <Text style={styles.subtitle}>Give your unused things a second life.</Text>
           </View>
 
           {formError && <ErrorBanner message={formError} />}
@@ -89,7 +89,8 @@ export default function RegisterScreen() {
               render={({ field: { onChange, onBlur, value } }) => (
                 <AppInput
                   label="Display name"
-                  placeholder="How neighbors will see you"
+                  leftIcon="person-outline"
+                  placeholder="How neighbours will see you"
                   autoCapitalize="words"
                   value={value}
                   onChangeText={onChange}
@@ -105,6 +106,7 @@ export default function RegisterScreen() {
               render={({ field: { onChange, onBlur, value } }) => (
                 <AppInput
                   label="Email"
+                  leftIcon="mail-outline"
                   placeholder="you@example.com"
                   keyboardType="email-address"
                   autoCapitalize="none"
@@ -123,8 +125,9 @@ export default function RegisterScreen() {
               render={({ field: { onChange, onBlur, value } }) => (
                 <AppInput
                   label="Password"
+                  leftIcon="lock-closed-outline"
                   placeholder="At least 8 characters"
-                  hint="Avoid common words or purely numeric passwords."
+                  hint="Avoid common words and all-number passwords."
                   isPassword
                   autoCapitalize="none"
                   value={value}
@@ -141,6 +144,7 @@ export default function RegisterScreen() {
               render={({ field: { onChange, onBlur, value } }) => (
                 <AppInput
                   label="Confirm password"
+                  leftIcon="lock-closed-outline"
                   placeholder="Re-enter your password"
                   isPassword
                   autoCapitalize="none"
@@ -152,11 +156,14 @@ export default function RegisterScreen() {
               )}
             />
 
-            <AppButton
-              label="Create Account"
-              onPress={handleSubmit(onSubmit)}
-              loading={mutation.isPending}
-            />
+            <View style={{ marginTop: spacing.xs }}>
+              <AppButton
+                label="Create account"
+                trailingArrow
+                onPress={handleSubmit(onSubmit)}
+                loading={mutation.isPending}
+              />
+            </View>
           </View>
 
           <View style={styles.bottomRow}>
@@ -181,16 +188,17 @@ const styles = StyleSheet.create({
   },
   container: {
     flexGrow: 1,
-    paddingHorizontal: spacing.xl,
-    paddingVertical: spacing.lg,
+    paddingHorizontal: spacing.gutter,
+    paddingTop: spacing.md,
+    paddingBottom: spacing.xxl,
     gap: spacing.xl,
   },
   intro: {
     gap: spacing.xs,
   },
   heading: {
-    ...typography.title,
-    color: colors.secondary,
+    ...typography.display,
+    color: colors.textPrimary,
   },
   subtitle: {
     ...typography.body,
@@ -202,16 +210,16 @@ const styles = StyleSheet.create({
   bottomRow: {
     flexDirection: 'row',
     justifyContent: 'center',
-    marginTop: 'auto',
-    paddingTop: spacing.xl,
+    paddingTop: spacing.sm,
   },
   bottomText: {
     ...typography.body,
     color: colors.textSecondary,
   },
   link: {
-    ...typography.subtitle,
-    fontSize: 15,
-    color: colors.primaryDark,
+    fontFamily: fonts.bold,
+    fontSize: 16,
+    lineHeight: 24,
+    color: colors.primary,
   },
 });

@@ -1,94 +1,18 @@
-import { Ionicons } from '@expo/vector-icons';
 import { Tabs } from 'expo-router';
 
-import { colors, typography } from '../../../constants/theme';
+import { CustomTabBar } from '../../../components/ui/CustomTabBar';
 
 export default function TabsLayout() {
   return (
     <Tabs
-      screenOptions={{
-        headerShown: false,
-        tabBarActiveTintColor: colors.primaryDark,
-        tabBarInactiveTintColor: colors.textSecondary,
-        tabBarLabelStyle: {
-          ...typography.label,
-          fontSize: 11,
-          letterSpacing: 0.1,
-        },
-        tabBarStyle: {
-          backgroundColor: colors.surface,
-          borderTopColor: colors.border,
-          height: 64,
-          paddingTop: 6,
-          paddingBottom: 8,
-        },
-      }}
+      tabBar={(props) => <CustomTabBar {...props} />}
+      screenOptions={{ headerShown: false }}
     >
-      <Tabs.Screen
-        name="index"
-        options={{
-          title: 'Home',
-          tabBarIcon: ({ color, size }) => (
-            <Ionicons
-              name="home-outline"
-              size={size}
-              color={typeof color === 'string' ? color : colors.textSecondary}
-            />
-          ),
-        }}
-      />
-      <Tabs.Screen
-        name="explore"
-        options={{
-          title: 'Explore',
-          tabBarIcon: ({ color, size }) => (
-            <Ionicons
-              name="search-outline"
-              size={size}
-              color={typeof color === 'string' ? color : colors.textSecondary}
-            />
-          ),
-        }}
-      />
-      <Tabs.Screen
-        name="create"
-        options={{
-          title: 'List Item',
-          tabBarIcon: ({ color, size }) => (
-            <Ionicons
-              name="add-circle-outline"
-              size={size}
-              color={typeof color === 'string' ? color : colors.textSecondary}
-            />
-          ),
-        }}
-      />
-      <Tabs.Screen
-        name="chats"
-        options={{
-          title: 'Chats',
-          tabBarIcon: ({ color, size }) => (
-            <Ionicons
-              name="chatbubbles-outline"
-              size={size}
-              color={typeof color === 'string' ? color : colors.textSecondary}
-            />
-          ),
-        }}
-      />
-      <Tabs.Screen
-        name="profile"
-        options={{
-          title: 'Profile',
-          tabBarIcon: ({ color, size }) => (
-            <Ionicons
-              name="person-outline"
-              size={size}
-              color={typeof color === 'string' ? color : colors.textSecondary}
-            />
-          ),
-        }}
-      />
+      <Tabs.Screen name="index" />
+      <Tabs.Screen name="explore" />
+      <Tabs.Screen name="create" />
+      <Tabs.Screen name="chats" />
+      <Tabs.Screen name="profile" />
     </Tabs>
   );
 }

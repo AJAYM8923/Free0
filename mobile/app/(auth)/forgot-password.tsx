@@ -16,6 +16,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { AppButton } from '../../components/ui/AppButton';
 import { AppInput } from '../../components/ui/AppInput';
 import { ErrorBanner } from '../../components/ui/ErrorBanner';
+import { Free0Logo } from '../../components/ui/Free0Logo';
 import { ScreenHeader } from '../../components/ui/ScreenHeader';
 import { colors, spacing, typography } from '../../constants/theme';
 import {
@@ -76,18 +77,15 @@ export default function ForgotPasswordScreen() {
 
   return (
     <SafeAreaView style={styles.safeArea}>
-      <ScreenHeader title="Reset Password" />
+      <ScreenHeader rightSlot={<Free0Logo size="sm" />} />
       <KeyboardAvoidingView
         style={styles.flex}
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
       >
-        <ScrollView
-          contentContainerStyle={styles.container}
-          keyboardShouldPersistTaps="handled"
-        >
+        <ScrollView contentContainerStyle={styles.container} keyboardShouldPersistTaps="handled">
           <View style={styles.intro}>
             <Text style={styles.heading}>
-              {step === 'request' ? 'Forgot your password?' : 'Enter reset code'}
+              {step === 'request' ? 'Reset password' : 'Enter reset code'}
             </Text>
             <Text style={styles.subtitle}>
               {step === 'request'
@@ -106,6 +104,7 @@ export default function ForgotPasswordScreen() {
                 render={({ field: { onChange, onBlur, value } }) => (
                   <AppInput
                     label="Email"
+                    leftIcon="mail-outline"
                     placeholder="you@example.com"
                     keyboardType="email-address"
                     autoCapitalize="none"
@@ -118,7 +117,8 @@ export default function ForgotPasswordScreen() {
               />
 
               <AppButton
-                label="Send Reset Instructions"
+                label="Send reset instructions"
+                trailingArrow
                 onPress={requestForm.handleSubmit((values) => {
                   setBanner(null);
                   requestMutation.mutate(values);
@@ -143,6 +143,7 @@ export default function ForgotPasswordScreen() {
                 render={({ field: { onChange, onBlur, value } }) => (
                   <AppInput
                     label="UID"
+                    leftIcon="key-outline"
                     placeholder="Paste UID"
                     autoCapitalize="none"
                     value={value}
@@ -159,6 +160,7 @@ export default function ForgotPasswordScreen() {
                 render={({ field: { onChange, onBlur, value } }) => (
                   <AppInput
                     label="Token"
+                    leftIcon="shield-checkmark-outline"
                     placeholder="Paste Token"
                     autoCapitalize="none"
                     value={value}
@@ -175,6 +177,7 @@ export default function ForgotPasswordScreen() {
                 render={({ field: { onChange, onBlur, value } }) => (
                   <AppInput
                     label="New password"
+                    leftIcon="lock-closed-outline"
                     placeholder="At least 8 characters"
                     isPassword
                     autoCapitalize="none"
@@ -192,6 +195,7 @@ export default function ForgotPasswordScreen() {
                 render={({ field: { onChange, onBlur, value } }) => (
                   <AppInput
                     label="Confirm new password"
+                    leftIcon="lock-closed-outline"
                     placeholder="Re-enter your new password"
                     isPassword
                     autoCapitalize="none"
@@ -204,7 +208,7 @@ export default function ForgotPasswordScreen() {
               />
 
               <AppButton
-                label="Set New Password"
+                label="Set new password"
                 onPress={confirmForm.handleSubmit((values) => {
                   setBanner(null);
                   confirmMutation.mutate(values);
@@ -238,16 +242,17 @@ const styles = StyleSheet.create({
   },
   container: {
     flexGrow: 1,
-    paddingHorizontal: spacing.xl,
-    paddingVertical: spacing.lg,
+    paddingHorizontal: spacing.gutter,
+    paddingTop: spacing.md,
+    paddingBottom: spacing.xxl,
     gap: spacing.xl,
   },
   intro: {
     gap: spacing.xs,
   },
   heading: {
-    ...typography.title,
-    color: colors.secondary,
+    ...typography.display,
+    color: colors.textPrimary,
   },
   subtitle: {
     ...typography.body,

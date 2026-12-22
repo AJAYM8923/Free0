@@ -5,48 +5,53 @@ import { useState } from 'react';
 import {
   ActivityIndicator,
   FlatList,
+  Image,
+  Modal,
   Pressable,
   RefreshControl,
-  ScrollView,
   StyleSheet,
   Text,
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { ListingCard } from '../../../components/listings/ListingCard';
+import { ListingGridCard } from '../../../components/listings/ListingGridCard';
 import { AppButton } from '../../../components/ui/AppButton';
+import { AppInput } from '../../../components/ui/AppInput';
 import { ErrorBanner } from '../../../components/ui/ErrorBanner';
-import { colors, radius, spacing, typography } from '../../../constants/theme';
+import { Free0Logo } from '../../../components/ui/Free0Logo';
+import { colors, fonts, radius, spacing, typography } from '../../../constants/theme';
 import { fetchMe } from '../../../services/auth';
 import { getApiErrorMessage } from '../../../services/errors';
 import { fetchCategories, fetchListings } from '../../../services/listings';
 import { fetchUnreadNotificationCount } from '../../../services/notifications';
 import { ListingType } from '../../../types/api';
 
-function extractNextPage(nextUrl: string | null, currentPage: number): number | undefined {
-  return nextUrl ? currentPage + 1 : undefined;
-}
+const WELCOME_ART = require('../../../assets/welcome-art.png');
 
 export default function HomeTabScreen() {
   const router = useRouter();
   const [selectedType, setSelectedType] = useState<ListingType | undefined>(undefined);
+  const [cityOverride, setCityOverride] = useState<string | null>(null);
+  const [areaModalOpen, setAreaModalOpen] = useState(false);
+  const [areaDraft, setAreaDraft] = useState('');
+  const [catModalOpen, setCatModalOpen] = useState(false);
 
-  const { data: me } = useQuery({
-    queryKey: ['me'],
-    queryFn: fetchMe,
-  });
-
+  const { data: me } = useQuery({ queryKey: ['me'], queryFn: fetchMe });
   const { data: categories = [] } = useQuery({
     queryKey: ['categories'],
     queryFn: fetchCategories,
   });
-
   const { data: unreadCount = 0 } = useQuery({
     queryKey: ['notifications', 'unread-count'],
     queryFn: fetchUnreadNotificationCount,
     refetchInterval: 30_000,
   });
+
+  const displayArea =
+    cityOverride !== null
+      ? cityOverride || 'All areas'
+      : [me?.locality, me?.city].filter(Boolean).join(', ') || 'Select area';
 
   const {
     data,
@@ -59,185 +64,259 @@ export default function HomeTabScreen() {
     isFetchingNextPage,
     fetchNextPage,
   } = useInfiniteQuery({
-    queryKey: ['listings', 'home', selectedType ?? 'ALL'],
+    queryKey: ['listings', 'home', selectedType ?? 'ALL', cityOverride ?? ''],
     initialPageParam: 1,
     queryFn: ({ pageParam }) =>
       fetchListings({
         page: pageParam,
         listing_type: selectedType,
+        city: cityOverride?.trim() || undefined,
         ordering: '-created_at',
       }),
     getNextPageParam: (lastPage, allPages) =>
-      extractNextPage(lastPage.next, allPages.length),
+      lastPage.next ? allPages.length + 1 : undefined,
   });
 
   const listings = data?.pages.flatMap((page) => page.results) ?? [];
 
   return (
     <SafeAreaView style={styles.safeArea} edges={['top']}>
-      <View style={styles.header}>
-        <View>
-          <Text style={styles.brand}>Free0</Text>
-          <Text style={styles.tagline}>Give. Get. Reuse.</Text>
-        </View>
-        <View style={styles.headerRight}>
-          {me?.city ? (
-            <View style={styles.cityPill}>
-              <Ionicons name="location-outline" size={13} color={colors.primaryDark} />
-              <Text style={styles.cityPillText} numberOfLines={1}>
-                {me.locality || me.city}
-              </Text>
-            </View>
-          ) : null}
-          <Pressable
-            onPress={() => router.push('/(app)/notifications')}
-            accessibilityRole="button"
-            accessibilityLabel="Open notifications"
-            style={styles.bellButton}
-          >
-            <Ionicons name="notifications-outline" size={20} color={colors.secondary} />
-            {unreadCount > 0 && (
-              <View style={styles.bellBadge}>
-                <Text style={styles.bellBadgeText}>
-                  {unreadCount > 9 ? '9+' : unreadCount}
-                </Text>
-              </View>
-            )}
-          </Pressable>
-        </View>
-      </View>
-
-      {isLoading ? (
-        <View style={styles.centered}>
-          <ActivityIndicator size="large" color={colors.primary} />
-        </View>
-      ) : (
-        <FlatList
-          data={listings}
-          keyExtractor={(item) => item.id}
-          contentContainerStyle={styles.listContent}
-          ItemSeparatorComponent={() => <View style={{ height: spacing.md }} />}
-          onEndReachedThreshold={0.4}
-          onEndReached={() => {
-            if (hasNextPage && !isFetchingNextPage) {
-              void fetchNextPage();
-            }
-          }}
-          refreshControl={
-            <RefreshControl
-              refreshing={isRefetching}
-              onRefresh={() => void refetch()}
-              tintColor={colors.primary}
-            />
+      <FlatList
+        data={listings}
+        keyExtractor={(item) => item.id}
+        numColumns={2}
+        columnWrapperStyle={styles.gridRow}
+        contentContainerStyle={styles.listContent}
+        showsVerticalScrollIndicator={false}
+        onEndReachedThreshold={0.4}
+        onEndReached={() => {
+          if (hasNextPage && !isFetchingNextPage) {
+            void fetchNextPage();
           }
-          ListHeaderComponent={
-            <View style={styles.listHeader}>
-              {isError && (
-                <ErrorBanner
-                  message={getApiErrorMessage(error, 'Could not load listings.')}
-                />
-              )}
+        }}
+        refreshControl={
+          <RefreshControl
+            refreshing={isRefetching}
+            onRefresh={() => void refetch()}
+            tintColor={colors.primary}
+          />
+        }
+        ListHeaderComponent={
+          <View style={styles.headerBlock}>
+            <View style={styles.topRow}>
+              <Free0Logo />
+              <Pressable
+                onPress={() => router.push('/(app)/notifications')}
+                accessibilityRole="button"
+                accessibilityLabel="Open notifications"
+                style={styles.bellBtn}
+              >
+                <Ionicons name="notifications-outline" size={22} color={colors.textPrimary} />
+                {unreadCount > 0 && <View style={styles.unreadDot} />}
+              </Pressable>
+            </View>
 
+            <Pressable
+              onPress={() => {
+                setAreaDraft(cityOverride ?? me?.city ?? '');
+                setAreaModalOpen(true);
+              }}
+              style={styles.locationRow}
+              accessibilityRole="button"
+              accessibilityLabel="Select area"
+            >
+              <Ionicons name="location-outline" size={18} color={colors.primary} />
+              <Text style={styles.locationText} numberOfLines={1}>
+                {displayArea}
+              </Text>
+              <Ionicons name="chevron-down" size={16} color={colors.primary} />
+            </Pressable>
+
+            <View style={styles.searchRow}>
               <Pressable
                 onPress={() => router.push('/(app)/(tabs)/explore')}
+                style={styles.searchBox}
                 accessibilityRole="button"
-                accessibilityLabel="Search and explore listings"
-                style={styles.searchPrompt}
+                accessibilityLabel="Search items"
               >
-                <Ionicons name="search-outline" size={18} color={colors.textSecondary} />
-                <Text style={styles.searchPromptText}>Search items, books, tools...</Text>
+                <Ionicons name="search-outline" size={20} color={colors.textSecondary} />
+                <Text style={styles.searchPlaceholder}>Search items near you</Text>
               </Pressable>
+              <Pressable
+                onPress={() => router.push('/(app)/(tabs)/explore')}
+                style={styles.filterBtn}
+                accessibilityRole="button"
+                accessibilityLabel="Open search filters"
+              >
+                <Ionicons name="options-outline" size={22} color={colors.primary} />
+              </Pressable>
+            </View>
 
-              {categories.length > 0 && (
-                <ScrollView
-                  horizontal
-                  showsHorizontalScrollIndicator={false}
-                  contentContainerStyle={styles.categoryRail}
-                >
-                  {categories.map((cat) => (
-                    <Pressable
-                      key={cat.id}
-                      onPress={() =>
-                        router.push({
-                          pathname: '/(app)/(tabs)/explore',
-                          params: { category: cat.id },
-                        })
-                      }
-                      style={styles.catChip}
-                    >
-                      <Ionicons
-                        name={(cat.icon || 'grid-outline') as keyof typeof Ionicons.glyphMap}
-                        size={14}
-                        color={colors.primaryDark}
-                      />
-                      <Text style={styles.catChipText}>{cat.name}</Text>
-                    </Pressable>
-                  ))}
-                </ScrollView>
-              )}
-
-              <View style={styles.filterRow}>
-                {([
+            <View style={styles.chipsRow}>
+              {(
+                [
                   { value: undefined, label: 'All' },
                   { value: 'SWAP', label: 'Swaps' },
                   { value: 'GIVEAWAY', label: 'Giveaways' },
-                ] as const).map((opt) => {
-                  const active = selectedType === opt.value;
-                  return (
-                    <Pressable
-                      key={opt.label}
-                      onPress={() => setSelectedType(opt.value)}
-                      style={[styles.typeChip, active && styles.typeChipActive]}
-                    >
-                      <Text
-                        style={[
-                          styles.typeChipText,
-                          active && styles.typeChipTextActive,
-                        ]}
-                      >
-                        {opt.label}
-                      </Text>
-                    </Pressable>
-                  );
-                })}
-              </View>
+                ] as const
+              ).map((opt) => {
+                const active = selectedType === opt.value;
+                return (
+                  <Pressable
+                    key={opt.label}
+                    onPress={() => setSelectedType(opt.value)}
+                    style={[styles.chip, active && styles.chipActive]}
+                  >
+                    <Text style={[styles.chipText, active && styles.chipTextActive]}>
+                      {opt.label}
+                    </Text>
+                  </Pressable>
+                );
+              })}
 
-              <Text style={styles.sectionTitle}>Recently added</Text>
+              <Pressable
+                onPress={() => setCatModalOpen(true)}
+                style={styles.chip}
+                accessibilityRole="button"
+                accessibilityLabel="Browse categories"
+              >
+                <Ionicons name="grid-outline" size={15} color={colors.textPrimary} />
+                <Text style={styles.chipText}>More</Text>
+              </Pressable>
             </View>
-          }
-          renderItem={({ item }) => (
-            <ListingCard
+
+            <View style={styles.sectionHeader}>
+              <Text style={styles.sectionTitle}>Recently added</Text>
+              <Pressable onPress={() => router.push('/(app)/(tabs)/explore')} hitSlop={8}>
+                <Text style={styles.seeAll}>See all</Text>
+              </Pressable>
+            </View>
+
+            {isError && (
+              <View style={{ gap: spacing.sm }}>
+                <ErrorBanner
+                  message={getApiErrorMessage(error, 'Could not load listings.')}
+                />
+                <AppButton label="Try again" variant="secondary" onPress={() => void refetch()} />
+              </View>
+            )}
+          </View>
+        }
+        renderItem={({ item }) => (
+          <View style={styles.gridItem}>
+            <ListingGridCard
               listing={item}
               onPress={() => router.push(`/(app)/listing/${item.id}`)}
             />
-          )}
-          ListFooterComponent={
-            isFetchingNextPage ? (
-              <View style={styles.footerLoader}>
-                <ActivityIndicator size="small" color={colors.primary} />
-              </View>
-            ) : undefined
-          }
-          ListEmptyComponent={
-            !isError ? (
-              <View style={styles.emptyCard}>
-                <View style={styles.emptyIcon}>
-                  <Ionicons name="leaf-outline" size={28} color={colors.primaryDark} />
-                </View>
-                <Text style={styles.emptyTitle}>No items here yet</Text>
-                <Text style={styles.emptyBody}>
-                  Be the first in your neighborhood to swap an unused item or give
-                  something away for free.
-                </Text>
+          </View>
+        )}
+        ListFooterComponent={
+          isFetchingNextPage ? (
+            <View style={styles.footerLoader}>
+              <ActivityIndicator size="small" color={colors.primary} />
+            </View>
+          ) : undefined
+        }
+        ListEmptyComponent={
+          isLoading ? (
+            <View style={styles.loadingWrap}>
+              <ActivityIndicator size="large" color={colors.primary} />
+            </View>
+          ) : !isError ? (
+            <View style={styles.emptyWrap}>
+              <Image source={WELCOME_ART} style={styles.emptyArt} resizeMode="contain" />
+              <Text style={styles.emptyTitle}>Be the first to share</Text>
+              <Text style={styles.emptyBody}>
+                {cityOverride
+                  ? `No listings in ${cityOverride} yet. Give something you’re done with a new home.`
+                  : 'No listings yet. Give something you’re done with a new home.'}
+              </Text>
+              <View style={{ width: 220, marginTop: spacing.xs }}>
                 <AppButton
-                  label="List an Item"
+                  label="List an item"
+                  leadingIcon="add"
                   onPress={() => router.push('/(app)/(tabs)/create')}
                 />
               </View>
-            ) : undefined
-          }
-        />
-      )}
+            </View>
+          ) : undefined
+        }
+      />
+
+      <Modal
+        visible={areaModalOpen}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setAreaModalOpen(false)}
+      >
+        <View style={styles.modalBackdrop}>
+          <View style={styles.modalCard}>
+            <Text style={styles.modalTitle}>Choose area</Text>
+            <AppInput
+              label="City or locality"
+              leftIcon="location-outline"
+              placeholder="e.g. Kochi, Kakkanad"
+              value={areaDraft}
+              onChangeText={setAreaDraft}
+            />
+            <AppButton
+              label="Apply area"
+              onPress={() => {
+                setCityOverride(areaDraft.trim() || '');
+                setAreaModalOpen(false);
+              }}
+            />
+            <AppButton
+              label="Show all areas"
+              variant="ghost"
+              onPress={() => {
+                setCityOverride('');
+                setAreaModalOpen(false);
+              }}
+            />
+          </View>
+        </View>
+      </Modal>
+
+      <Modal
+        visible={catModalOpen}
+        transparent
+        animationType="slide"
+        onRequestClose={() => setCatModalOpen(false)}
+      >
+        <View style={styles.sheetBackdrop}>
+          <View style={styles.sheet}>
+            <View style={styles.sheetHeader}>
+              <Text style={styles.modalTitle}>Categories</Text>
+              <Pressable onPress={() => setCatModalOpen(false)} hitSlop={8}>
+                <Ionicons name="close" size={24} color={colors.textPrimary} />
+              </Pressable>
+            </View>
+            <View style={styles.catGrid}>
+              {categories.map((cat) => (
+                <Pressable
+                  key={cat.id}
+                  style={styles.catPill}
+                  onPress={() => {
+                    setCatModalOpen(false);
+                    router.push({
+                      pathname: '/(app)/(tabs)/explore',
+                      params: { category: cat.id },
+                    });
+                  }}
+                >
+                  <Ionicons
+                    name={(cat.icon || 'grid-outline') as keyof typeof Ionicons.glyphMap}
+                    size={16}
+                    color={colors.primary}
+                  />
+                  <Text style={styles.catPillText}>{cat.name}</Text>
+                </Pressable>
+              ))}
+            </View>
+          </View>
+        </View>
+      </Modal>
     </SafeAreaView>
   );
 }
@@ -247,182 +326,219 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: colors.background,
   },
-  header: {
+  listContent: {
+    paddingHorizontal: spacing.gutter,
+    paddingTop: spacing.md,
+    paddingBottom: 32,
+    flexGrow: 1,
+  },
+  headerBlock: {
+    gap: spacing.lg,
+    marginBottom: spacing.lg,
+  },
+  topRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingHorizontal: spacing.xl,
-    paddingTop: spacing.md,
-    paddingBottom: spacing.sm,
-    borderBottomWidth: 1,
-    borderBottomColor: colors.border,
-    backgroundColor: colors.surface,
-    gap: spacing.md,
   },
-  brand: {
-    ...typography.title,
-    color: colors.secondary,
-  },
-  tagline: {
-    ...typography.caption,
-    color: colors.primary,
-    fontWeight: '600',
-  },
-  headerRight: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.sm,
-  },
-  bellButton: {
-    width: 40,
-    height: 40,
+  bellBtn: {
+    width: 48,
+    height: 48,
     borderRadius: radius.pill,
+    backgroundColor: colors.surface,
     borderWidth: 1,
     borderColor: colors.border,
-    backgroundColor: colors.background,
     alignItems: 'center',
     justifyContent: 'center',
     position: 'relative',
   },
-  bellBadge: {
+  unreadDot: {
     position: 'absolute',
-    top: -3,
-    right: -3,
-    minWidth: 17,
-    height: 17,
+    top: 12,
+    right: 12,
+    width: 9,
+    height: 9,
     borderRadius: radius.pill,
-    backgroundColor: colors.error,
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingHorizontal: 3,
+    backgroundColor: colors.unreadDot,
+    borderWidth: 1.5,
+    borderColor: colors.surface,
   },
-  bellBadgeText: {
-    color: colors.white,
-    fontSize: 9,
-    fontWeight: '700',
-  },
-  cityPill: {
+  locationRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 4,
-    backgroundColor: colors.primarySoft,
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.xs + 2,
-    borderRadius: radius.pill,
-    maxWidth: 160,
+    gap: 6,
+    alignSelf: 'flex-start',
+    marginTop: -spacing.xs,
+    minHeight: 32,
   },
-  cityPillText: {
-    ...typography.label,
-    color: colors.primaryDark,
-    fontSize: 12,
+  locationText: {
+    fontFamily: fonts.bold,
+    fontSize: 15,
+    color: colors.primary,
+    maxWidth: 260,
   },
-  centered: {
-    flex: 1,
+  searchRow: {
+    flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'center',
-  },
-  listContent: {
-    padding: spacing.lg,
-    flexGrow: 1,
-  },
-  listHeader: {
     gap: spacing.md,
-    marginBottom: spacing.md,
   },
-  searchPrompt: {
+  searchBox: {
+    flex: 1,
+    minHeight: 54,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: spacing.sm,
+    gap: spacing.md,
     backgroundColor: colors.surface,
     borderWidth: 1,
     borderColor: colors.border,
     borderRadius: radius.md,
-    paddingHorizontal: spacing.md,
-    minHeight: 46,
+    paddingHorizontal: spacing.lg,
   },
-  searchPromptText: {
+  searchPlaceholder: {
     ...typography.body,
     color: colors.textSecondary,
-    fontSize: 14,
   },
-  categoryRail: {
+  filterBtn: {
+    width: 54,
+    height: 54,
+    borderRadius: radius.md,
+    backgroundColor: colors.mint,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  chipsRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
     gap: spacing.sm,
   },
-  catChip: {
+  chip: {
+    minHeight: 42,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-    backgroundColor: colors.surface,
-    borderWidth: 1,
-    borderColor: colors.border,
-    borderRadius: radius.pill,
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.sm,
-  },
-  catChipText: {
-    ...typography.caption,
-    color: colors.secondary,
-    fontWeight: '500',
-  },
-  filterRow: {
-    flexDirection: 'row',
-    gap: spacing.sm,
-  },
-  typeChip: {
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.xs + 2,
+    paddingHorizontal: spacing.lg,
     borderRadius: radius.pill,
     backgroundColor: colors.surface,
     borderWidth: 1,
     borderColor: colors.border,
   },
-  typeChipActive: {
-    backgroundColor: colors.secondary,
-    borderColor: colors.secondary,
+  chipActive: {
+    backgroundColor: colors.textPrimary,
+    borderColor: colors.textPrimary,
   },
-  typeChipText: {
-    ...typography.label,
-    fontSize: 12,
-    color: colors.secondary,
+  chipText: {
+    fontFamily: fonts.semiBold,
+    fontSize: 14,
+    color: colors.textPrimary,
   },
-  typeChipTextActive: {
+  chipTextActive: {
     color: colors.white,
   },
+  sectionHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginTop: spacing.xs,
+  },
   sectionTitle: {
-    ...typography.subtitle,
-    color: colors.secondary,
+    ...typography.title,
+    color: colors.textPrimary,
+  },
+  seeAll: {
+    fontFamily: fonts.bold,
+    fontSize: 15,
+    color: colors.primary,
+  },
+  gridRow: {
+    gap: spacing.gridGap,
+    marginBottom: spacing.xl,
+  },
+  gridItem: {
+    flex: 1,
+    maxWidth: '50%',
+  },
+  loadingWrap: {
+    paddingVertical: spacing.xxl * 2,
+    alignItems: 'center',
   },
   footerLoader: {
     paddingVertical: spacing.lg,
     alignItems: 'center',
   },
-  emptyCard: {
-    marginTop: spacing.xl,
-    backgroundColor: colors.surface,
-    borderWidth: 1,
-    borderColor: colors.border,
-    borderRadius: radius.lg,
-    padding: spacing.xl,
+  emptyWrap: {
     alignItems: 'center',
+    paddingVertical: spacing.xl,
     gap: spacing.md,
   },
-  emptyIcon: {
-    width: 56,
-    height: 56,
-    borderRadius: radius.pill,
-    backgroundColor: colors.primarySoft,
-    alignItems: 'center',
-    justifyContent: 'center',
+  emptyArt: {
+    width: 240,
+    height: 210,
   },
   emptyTitle: {
-    ...typography.subtitle,
-    fontSize: 17,
-    color: colors.secondary,
+    ...typography.title,
+    fontSize: 24,
+    color: colors.textPrimary,
+    textAlign: 'center',
   },
   emptyBody: {
     ...typography.body,
     color: colors.textSecondary,
     textAlign: 'center',
-    marginBottom: spacing.xs,
+    maxWidth: 300,
+  },
+  modalBackdrop: {
+    flex: 1,
+    backgroundColor: 'rgba(21, 46, 39, 0.45)',
+    justifyContent: 'center',
+    padding: spacing.gutter,
+  },
+  modalCard: {
+    backgroundColor: colors.surface,
+    borderRadius: radius.xl,
+    padding: spacing.xl,
+    gap: spacing.md,
+  },
+  modalTitle: {
+    ...typography.title,
+    color: colors.textPrimary,
+  },
+  sheetBackdrop: {
+    flex: 1,
+    backgroundColor: 'rgba(21, 46, 39, 0.45)',
+    justifyContent: 'flex-end',
+  },
+  sheet: {
+    backgroundColor: colors.background,
+    borderTopLeftRadius: radius.xl,
+    borderTopRightRadius: radius.xl,
+    padding: spacing.gutter,
+    paddingBottom: spacing.xxl,
+    gap: spacing.lg,
+  },
+  sheetHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  catGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: spacing.sm,
+  },
+  catPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    minHeight: 44,
+    paddingHorizontal: spacing.lg,
+    borderRadius: radius.pill,
+    backgroundColor: colors.surface,
+    borderWidth: 1,
+    borderColor: colors.border,
+  },
+  catPillText: {
+    fontFamily: fonts.semiBold,
+    fontSize: 14,
+    color: colors.textPrimary,
   },
 });

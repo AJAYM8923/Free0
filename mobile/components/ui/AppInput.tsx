@@ -9,13 +9,14 @@ import {
   View,
 } from 'react-native';
 
-import { colors, radius, spacing, typography } from '../../constants/theme';
+import { colors, fonts, radius, spacing, typography } from '../../constants/theme';
 
 interface AppInputProps extends TextInputProps {
-  label: string;
+  label?: string;
   error?: string;
   hint?: string;
   isPassword?: boolean;
+  leftIcon?: keyof typeof Ionicons.glyphMap;
 }
 
 export function AppInput({
@@ -23,6 +24,7 @@ export function AppInput({
   error,
   hint,
   isPassword = false,
+  leftIcon,
   style,
   multiline,
   ...rest
@@ -32,7 +34,7 @@ export function AppInput({
 
   return (
     <View style={styles.container}>
-      <Text style={styles.label}>{label}</Text>
+      {label ? <Text style={styles.label}>{label}</Text> : null}
       <View
         style={[
           styles.inputWrapper,
@@ -41,6 +43,14 @@ export function AppInput({
           multiline && styles.inputMultiline,
         ]}
       >
+        {leftIcon && !multiline ? (
+          <Ionicons
+            name={leftIcon}
+            size={20}
+            color={focused ? colors.primary : colors.textSecondary}
+            style={styles.leftIcon}
+          />
+        ) : null}
         <TextInput
           {...rest}
           multiline={multiline}
@@ -73,7 +83,9 @@ export function AppInput({
         )}
       </View>
       {error ? (
-        <Text style={styles.errorText}>{error}</Text>
+        <Text style={styles.errorText} accessibilityRole="alert">
+          {error}
+        </Text>
       ) : hint ? (
         <Text style={styles.hintText}>{hint}</Text>
       ) : null}
@@ -83,23 +95,23 @@ export function AppInput({
 
 const styles = StyleSheet.create({
   container: {
-    gap: spacing.xs + 2,
+    gap: spacing.sm,
   },
   label: {
-    ...typography.label,
-    color: colors.secondary,
-    fontSize: 13,
-    letterSpacing: 0.1,
+    fontFamily: fonts.bold,
+    fontSize: 15,
+    lineHeight: 20,
+    color: colors.textPrimary,
   },
   inputWrapper: {
     flexDirection: 'row',
     alignItems: 'center',
-    minHeight: 48,
+    minHeight: 54,
     backgroundColor: colors.surface,
     borderWidth: 1,
     borderColor: colors.border,
     borderRadius: radius.md,
-    paddingHorizontal: spacing.md,
+    paddingHorizontal: spacing.lg,
   },
   inputFocused: {
     borderColor: colors.primary,
@@ -109,23 +121,26 @@ const styles = StyleSheet.create({
   },
   inputMultiline: {
     alignItems: 'flex-start',
-    paddingVertical: spacing.sm,
-    minHeight: 96,
+    paddingVertical: spacing.md,
+    minHeight: 112,
+  },
+  leftIcon: {
+    marginRight: spacing.md,
   },
   input: {
     flex: 1,
     ...typography.body,
     color: colors.textPrimary,
-    paddingVertical: spacing.sm,
+    paddingVertical: 0,
   },
   textArea: {
-    minHeight: 80,
+    minHeight: 88,
     textAlignVertical: 'top',
   },
   toggle: {
     paddingLeft: spacing.sm,
-    minWidth: 36,
-    minHeight: 36,
+    minWidth: 40,
+    minHeight: 40,
     alignItems: 'center',
     justifyContent: 'center',
   },

@@ -158,6 +158,7 @@ export interface Conversation {
   exchange_id: string;
   exchange_status: ExchangeStatus;
   item_title: string;
+  item_thumbnail_url: string | null;
   other_user: ListingOwner;
   last_message_content: string | null;
   last_message_at: string | null;

@@ -16,11 +16,12 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { ListingCard } from '../../../components/listings/ListingCard';
+import { ListingRowCard } from '../../../components/listings/ListingRowCard';
 import { AppButton } from '../../../components/ui/AppButton';
 import { ErrorBanner } from '../../../components/ui/ErrorBanner';
-import { colors, radius, spacing, typography } from '../../../constants/theme';
-import { CONDITION_OPTIONS, LISTING_TYPE_OPTIONS } from '../../../features/listings/schemas';
+import { colors, fonts, radius, spacing, typography } from '../../../constants/theme';
+import { CONDITION_OPTIONS } from '../../../features/listings/schemas';
+import { fetchMe } from '../../../services/auth';
 import { getApiErrorMessage } from '../../../services/errors';
 import {
   fetchCategories,
@@ -30,8 +31,7 @@ import {
 import { CoarseCoordinates, getApproximateLocation } from '../../../services/location';
 import { ItemCondition, ListingType } from '../../../types/api';
 
-const RADIUS_OPTIONS = [5, 10, 25, 50, 100] as const;
-
+const RADIUS_OPTIONS = [1, 5, 10, 25, 50, 100] as const;
 type SortOption = '-created_at' | 'created_at' | 'title';
 
 export default function ExploreTabScreen() {
@@ -47,38 +47,27 @@ export default function ExploreTabScreen() {
   const [ordering, setOrdering] = useState<SortOption>('-created_at');
 
   const [nearbyCoords, setNearbyCoords] = useState<CoarseCoordinates | null>(null);
-  const [radiusKm, setRadiusKm] = useState<number>(25);
+  const [radiusKm, setRadiusKm] = useState<number>(5);
   const [locating, setLocating] = useState(false);
   const [locationError, setLocationError] = useState<string | null>(null);
 
   const [filterOpen, setFilterOpen] = useState(false);
+  const [catOpen, setCatOpen] = useState(false);
 
-  useEffect(() => {
-    if (params.category) {
-      setCategory(params.category);
-    }
-  }, [params.category]);
-
-  useEffect(() => {
-    const timer = setTimeout(() => {
-      setDebouncedSearch(searchInput.trim());
-    }, 350);
-    return () => clearTimeout(timer);
-  }, [searchInput]);
-
+  const { data: me } = useQuery({ queryKey: ['me'], queryFn: fetchMe });
   const { data: categories = [] } = useQuery({
     queryKey: ['categories'],
     queryFn: fetchCategories,
   });
 
-  const activeFilterCount = [
-    category,
-    listingType,
-    condition,
-    city.trim() || undefined,
-    nearbyCoords ? 'nearby' : undefined,
-    ordering !== '-created_at' ? ordering : undefined,
-  ].filter(Boolean).length;
+  useEffect(() => {
+    if (params.category) setCategory(params.category);
+  }, [params.category]);
+
+  useEffect(() => {
+    const timer = setTimeout(() => setDebouncedSearch(searchInput.trim()), 350);
+    return () => clearTimeout(timer);
+  }, [searchInput]);
 
   const {
     data,
@@ -122,10 +111,7 @@ export default function ExploreTabScreen() {
           radius_km: radiusKm,
         });
       }
-      return fetchListings({
-        ...common,
-        ordering,
-      });
+      return fetchListings({ ...common, ordering });
     },
     getNextPageParam: (lastPage, allPages) =>
       lastPage.next ? allPages.length + 1 : undefined,
@@ -134,13 +120,17 @@ export default function ExploreTabScreen() {
   const listings = data?.pages.flatMap((page) => page.results) ?? [];
   const totalCount = data?.pages[0]?.count ?? 0;
 
+  const displayArea =
+    city.trim() || [me?.locality, me?.city].filter(Boolean).join(', ') || 'Select area';
+
+  const nextLargerRadius = RADIUS_OPTIONS.find((r) => r > radiusKm);
+
   const toggleNearby = async () => {
     if (nearbyCoords) {
       setNearbyCoords(null);
       setLocationError(null);
       return;
     }
-
     setLocating(true);
     setLocationError(null);
     try {
@@ -167,16 +157,33 @@ export default function ExploreTabScreen() {
     setLocationError(null);
   };
 
+  const activeFilters = Boolean(
+    debouncedSearch || category || listingType || condition || city.trim() || nearbyCoords,
+  );
+
   return (
     <SafeAreaView style={styles.safeArea} edges={['top']}>
-      <View style={styles.topBar}>
-        <Text style={styles.headerTitle}>Explore</Text>
+      <View style={styles.topBlock}>
+        <View style={styles.titleRow}>
+          <Text style={styles.pageTitle}>Explore</Text>
+          <Pressable
+            onPress={() => setFilterOpen(true)}
+            style={styles.locationBtn}
+            accessibilityRole="button"
+          >
+            <Ionicons name="location-outline" size={16} color={colors.primary} />
+            <Text style={styles.locationText} numberOfLines={1}>
+              {displayArea}
+            </Text>
+            <Ionicons name="chevron-down" size={14} color={colors.primary} />
+          </Pressable>
+        </View>
 
         <View style={styles.searchRow}>
           <View style={styles.searchBox}>
-            <Ionicons name="search-outline" size={18} color={colors.textSecondary} />
+            <Ionicons name="search-outline" size={20} color={colors.textSecondary} />
             <TextInput
-              placeholder="Search title, description, locality"
+              placeholder="Search items near you"
               placeholderTextColor={colors.textSecondary}
               value={searchInput}
               onChangeText={setSearchInput}
@@ -185,77 +192,73 @@ export default function ExploreTabScreen() {
             />
             {searchInput.length > 0 && (
               <Pressable onPress={() => setSearchInput('')} hitSlop={8}>
-                <Ionicons name="close-circle" size={18} color={colors.textSecondary} />
+                <Ionicons name="close" size={20} color={colors.textPrimary} />
               </Pressable>
             )}
           </View>
 
           <Pressable
             onPress={() => setFilterOpen(true)}
+            style={styles.filterBtn}
             accessibilityRole="button"
             accessibilityLabel="Open filters"
-            style={[
-              styles.filterButton,
-              activeFilterCount > 0 && styles.filterButtonActive,
-            ]}
           >
-            <Ionicons
-              name="options-outline"
-              size={20}
-              color={activeFilterCount > 0 ? colors.white : colors.secondary}
-            />
-            {activeFilterCount > 0 && (
-              <View style={styles.filterBadge}>
-                <Text style={styles.filterBadgeText}>{activeFilterCount}</Text>
-              </View>
-            )}
+            <Ionicons name="options-outline" size={22} color={colors.primary} />
           </Pressable>
         </View>
 
-        <ScrollView
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          contentContainerStyle={styles.quickRow}
-        >
+        <View style={styles.chipsRow}>
           <Pressable
             onPress={() => void toggleNearby()}
-            style={[styles.pill, nearbyCoords && styles.pillActive]}
+            style={[styles.chip, nearbyCoords && styles.chipActive]}
           >
             {locating ? (
-              <ActivityIndicator size="small" color={colors.primaryDark} />
+              <ActivityIndicator size="small" color={nearbyCoords ? colors.white : colors.primary} />
             ) : (
               <Ionicons
-                name="navigate-outline"
-                size={14}
-                color={nearbyCoords ? colors.white : colors.primaryDark}
+                name="location-outline"
+                size={15}
+                color={nearbyCoords ? colors.white : colors.textPrimary}
               />
             )}
-            <Text style={[styles.pillText, nearbyCoords && styles.pillTextActive]}>
-              {nearbyCoords ? `Within ${radiusKm} km` : 'Nearby'}
+            <Text style={[styles.chipText, nearbyCoords && styles.chipTextActive]}>
+              {nearbyCoords ? `${radiusKm} km` : 'Nearby'}
             </Text>
           </Pressable>
 
-          {LISTING_TYPE_OPTIONS.map((opt) => {
-            const active = listingType === opt.value;
-            return (
-              <Pressable
-                key={opt.value}
-                onPress={() => setListingType(active ? undefined : opt.value)}
-                style={[styles.pill, active && styles.pillActive]}
-              >
-                <Text style={[styles.pillText, active && styles.pillTextActive]}>
-                  {opt.label}
-                </Text>
-              </Pressable>
-            );
-          })}
+          <Pressable
+            onPress={() => setListingType(listingType === 'SWAP' ? undefined : 'SWAP')}
+            style={[styles.chip, listingType === 'SWAP' && styles.chipActive]}
+          >
+            <Text style={[styles.chipText, listingType === 'SWAP' && styles.chipTextActive]}>
+              Swap
+            </Text>
+          </Pressable>
 
-          {activeFilterCount > 0 && (
-            <Pressable onPress={clearAllFilters} style={styles.clearPill}>
-              <Text style={styles.clearPillText}>Clear all</Text>
-            </Pressable>
-          )}
-        </ScrollView>
+          <Pressable
+            onPress={() => setListingType(listingType === 'GIVEAWAY' ? undefined : 'GIVEAWAY')}
+            style={[styles.chip, listingType === 'GIVEAWAY' && styles.chipActive]}
+          >
+            <Text
+              style={[styles.chipText, listingType === 'GIVEAWAY' && styles.chipTextActive]}
+            >
+              Giveaway
+            </Text>
+          </Pressable>
+
+          <Pressable
+            onPress={() => setCatOpen(true)}
+            style={[styles.chipIcon, category && styles.chipActive]}
+            accessibilityRole="button"
+            accessibilityLabel="Select category"
+          >
+            <Ionicons
+              name="grid-outline"
+              size={18}
+              color={category ? colors.white : colors.textPrimary}
+            />
+          </Pressable>
+        </View>
       </View>
 
       {isLoading ? (
@@ -267,7 +270,7 @@ export default function ExploreTabScreen() {
           data={listings}
           keyExtractor={(item) => item.id}
           contentContainerStyle={styles.listContent}
-          ItemSeparatorComponent={() => <View style={{ height: spacing.md }} />}
+          showsVerticalScrollIndicator={false}
           onEndReachedThreshold={0.4}
           onEndReached={() => {
             if (hasNextPage && !isFetchingNextPage) {
@@ -282,20 +285,44 @@ export default function ExploreTabScreen() {
             />
           }
           ListHeaderComponent={
-            <View style={styles.listHeader}>
+            <View style={{ gap: spacing.sm, marginBottom: spacing.xs }}>
               {locationError && <ErrorBanner tone="warning" message={locationError} />}
               {isError && (
-                <ErrorBanner
-                  message={getApiErrorMessage(error, 'Could not load results.')}
-                />
+                <View style={{ gap: spacing.sm }}>
+                  <ErrorBanner
+                    message={getApiErrorMessage(error, 'Could not load results.')}
+                  />
+                  <AppButton label="Try again" variant="secondary" onPress={() => void refetch()} />
+                </View>
               )}
-              <Text style={styles.resultCount}>
-                {totalCount} {totalCount === 1 ? 'item' : 'items'} found
-              </Text>
+              {!isError && listings.length > 0 && (
+                <View style={styles.countRow}>
+                  <Text style={styles.countTitle}>
+                    {totalCount} {totalCount === 1 ? 'item' : 'items'}
+                    {nearbyCoords ? ' nearby' : ''}
+                  </Text>
+                  <Pressable
+                    onPress={() => setFilterOpen(true)}
+                    style={styles.sortBtn}
+                    hitSlop={8}
+                  >
+                    <Text style={styles.sortText}>
+                      {nearbyCoords
+                        ? 'Nearest'
+                        : ordering === '-created_at'
+                          ? 'Newest'
+                          : ordering === 'title'
+                            ? 'A–Z'
+                            : 'Oldest'}
+                    </Text>
+                    <Ionicons name="chevron-down" size={14} color={colors.textPrimary} />
+                  </Pressable>
+                </View>
+              )}
             </View>
           }
           renderItem={({ item }) => (
-            <ListingCard
+            <ListingRowCard
               listing={item}
               onPress={() => router.push(`/(app)/listing/${item.id}`)}
             />
@@ -309,16 +336,30 @@ export default function ExploreTabScreen() {
           }
           ListEmptyComponent={
             !isError ? (
-              <View style={styles.emptyCard}>
-                <Ionicons name="search-outline" size={32} color={colors.textSecondary} />
-                <Text style={styles.emptyTitle}>No matching items</Text>
-                <Text style={styles.emptyBody}>
-                  Try broadening your search keywords, distance radius, or filters.
+              <View style={styles.emptyWrap}>
+                <View style={styles.emptyIconCircle}>
+                  <Ionicons name="search-outline" size={40} color={colors.primary} />
+                </View>
+                <Text style={styles.emptyTitle}>
+                  {debouncedSearch
+                    ? `No “${debouncedSearch}”${nearbyCoords ? ` within ${radiusKm} km` : ' found'}`
+                    : 'No matching items'}
                 </Text>
-                {activeFilterCount > 0 || searchInput ? (
+                <Text style={styles.emptyBody}>
+                  Try a wider area or search for something else nearby.
+                </Text>
+                {nearbyCoords && nextLargerRadius ? (
+                  <View style={{ width: '100%', maxWidth: 280 }}>
+                    <AppButton
+                      label={`Search within ${nextLargerRadius} km`}
+                      onPress={() => setRadiusKm(nextLargerRadius)}
+                    />
+                  </View>
+                ) : null}
+                {activeFilters ? (
                   <AppButton
-                    label="Clear Filters"
-                    variant="secondary"
+                    label="Clear search and filters"
+                    variant="ghost"
                     onPress={clearAllFilters}
                   />
                 ) : null}
@@ -329,59 +370,79 @@ export default function ExploreTabScreen() {
       )}
 
       <Modal
-        visible={filterOpen}
-        animationType="slide"
+        visible={catOpen}
         transparent
+        animationType="slide"
+        onRequestClose={() => setCatOpen(false)}
+      >
+        <View style={styles.sheetBackdrop}>
+          <View style={styles.sheet}>
+            <View style={styles.sheetHeader}>
+              <Text style={styles.sheetTitle}>Categories</Text>
+              <Pressable onPress={() => setCatOpen(false)} hitSlop={8}>
+                <Ionicons name="close" size={24} color={colors.textPrimary} />
+              </Pressable>
+            </View>
+            <View style={styles.modalChipWrap}>
+              <Pressable
+                onPress={() => {
+                  setCategory(undefined);
+                  setCatOpen(false);
+                }}
+                style={[styles.modalChip, !category && styles.chipActive]}
+              >
+                <Text style={[styles.chipText, !category && styles.chipTextActive]}>
+                  All categories
+                </Text>
+              </Pressable>
+              {categories.map((cat) => {
+                const active = category === cat.id;
+                return (
+                  <Pressable
+                    key={cat.id}
+                    onPress={() => {
+                      setCategory(active ? undefined : cat.id);
+                      setCatOpen(false);
+                    }}
+                    style={[styles.modalChip, active && styles.chipActive]}
+                  >
+                    <Text style={[styles.chipText, active && styles.chipTextActive]}>
+                      {cat.name}
+                    </Text>
+                  </Pressable>
+                );
+              })}
+            </View>
+          </View>
+        </View>
+      </Modal>
+
+      <Modal
+        visible={filterOpen}
+        transparent
+        animationType="slide"
         onRequestClose={() => setFilterOpen(false)}
       >
-        <View style={styles.modalBackdrop}>
-          <View style={styles.sheet}>
+        <View style={styles.sheetBackdrop}>
+          <View style={[styles.sheet, { maxHeight: '84%' }]}>
             <View style={styles.sheetHeader}>
               <Text style={styles.sheetTitle}>Filters</Text>
               <Pressable onPress={() => setFilterOpen(false)} hitSlop={8}>
-                <Ionicons name="close" size={24} color={colors.secondary} />
+                <Ionicons name="close" size={24} color={colors.textPrimary} />
               </Pressable>
             </View>
 
-            <ScrollView contentContainerStyle={styles.sheetContent}>
-              <View style={styles.filterSection}>
-                <Text style={styles.filterLabel}>Category</Text>
-                <View style={styles.chipWrap}>
-                  <Pressable
-                    onPress={() => setCategory(undefined)}
-                    style={[styles.chip, !category && styles.chipActive]}
-                  >
-                    <Text style={[styles.chipText, !category && styles.chipTextActive]}>
-                      All
-                    </Text>
-                  </Pressable>
-                  {categories.map((cat) => {
-                    const active = category === cat.id;
-                    return (
-                      <Pressable
-                        key={cat.id}
-                        onPress={() => setCategory(active ? undefined : cat.id)}
-                        style={[styles.chip, active && styles.chipActive]}
-                      >
-                        <Text style={[styles.chipText, active && styles.chipTextActive]}>
-                          {cat.name}
-                        </Text>
-                      </Pressable>
-                    );
-                  })}
-                </View>
-              </View>
-
-              <View style={styles.filterSection}>
+            <ScrollView contentContainerStyle={{ gap: spacing.xl }}>
+              <View style={styles.filterGroup}>
                 <Text style={styles.filterLabel}>Condition</Text>
-                <View style={styles.chipWrap}>
+                <View style={styles.modalChipWrap}>
                   {CONDITION_OPTIONS.map((opt) => {
                     const active = condition === opt.value;
                     return (
                       <Pressable
                         key={opt.value}
                         onPress={() => setCondition(active ? undefined : opt.value)}
-                        style={[styles.chip, active && styles.chipActive]}
+                        style={[styles.modalChip, active && styles.chipActive]}
                       >
                         <Text style={[styles.chipText, active && styles.chipTextActive]}>
                           {opt.label}
@@ -392,8 +453,8 @@ export default function ExploreTabScreen() {
                 </View>
               </View>
 
-              <View style={styles.filterSection}>
-                <Text style={styles.filterLabel}>City</Text>
+              <View style={styles.filterGroup}>
+                <Text style={styles.filterLabel}>Locality / City</Text>
                 <TextInput
                   placeholder="e.g. Kochi, Kozhikode"
                   placeholderTextColor={colors.textSecondary}
@@ -404,16 +465,16 @@ export default function ExploreTabScreen() {
               </View>
 
               {nearbyCoords && (
-                <View style={styles.filterSection}>
-                  <Text style={styles.filterLabel}>Nearby distance</Text>
-                  <View style={styles.chipWrap}>
+                <View style={styles.filterGroup}>
+                  <Text style={styles.filterLabel}>Distance radius</Text>
+                  <View style={styles.modalChipWrap}>
                     {RADIUS_OPTIONS.map((km) => {
                       const active = radiusKm === km;
                       return (
                         <Pressable
                           key={km}
                           onPress={() => setRadiusKm(km)}
-                          style={[styles.chip, active && styles.chipActive]}
+                          style={[styles.modalChip, active && styles.chipActive]}
                         >
                           <Text style={[styles.chipText, active && styles.chipTextActive]}>
                             {km} km
@@ -426,20 +487,22 @@ export default function ExploreTabScreen() {
               )}
 
               {!nearbyCoords && (
-                <View style={styles.filterSection}>
+                <View style={styles.filterGroup}>
                   <Text style={styles.filterLabel}>Sort by</Text>
-                  <View style={styles.chipWrap}>
-                    {([
-                      { value: '-created_at', label: 'Newest first' },
-                      { value: 'created_at', label: 'Oldest first' },
-                      { value: 'title', label: 'Title (A–Z)' },
-                    ] as const).map((opt) => {
+                  <View style={styles.modalChipWrap}>
+                    {(
+                      [
+                        { value: '-created_at', label: 'Newest first' },
+                        { value: 'created_at', label: 'Oldest first' },
+                        { value: 'title', label: 'Title (A–Z)' },
+                      ] as const
+                    ).map((opt) => {
                       const active = ordering === opt.value;
                       return (
                         <Pressable
                           key={opt.value}
                           onPress={() => setOrdering(opt.value)}
-                          style={[styles.chip, active && styles.chipActive]}
+                          style={[styles.modalChip, active && styles.chipActive]}
                         >
                           <Text style={[styles.chipText, active && styles.chipTextActive]}>
                             {opt.label}
@@ -452,16 +515,9 @@ export default function ExploreTabScreen() {
               )}
             </ScrollView>
 
-            <View style={styles.sheetFooter}>
-              <AppButton
-                label="Reset"
-                variant="secondary"
-                onPress={clearAllFilters}
-              />
-              <AppButton
-                label="Show Results"
-                onPress={() => setFilterOpen(false)}
-              />
+            <View style={{ gap: spacing.sm, marginTop: spacing.md }}>
+              <AppButton label="Show results" onPress={() => setFilterOpen(false)} />
+              <AppButton label="Reset filters" variant="ghost" onPress={clearAllFilters} />
             </View>
           </View>
         </View>
@@ -475,111 +531,102 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: colors.background,
   },
-  topBar: {
-    backgroundColor: colors.surface,
-    borderBottomWidth: 1,
-    borderBottomColor: colors.border,
-    paddingHorizontal: spacing.lg,
+  topBlock: {
+    paddingHorizontal: spacing.gutter,
     paddingTop: spacing.md,
-    paddingBottom: spacing.sm,
-    gap: spacing.sm,
+    paddingBottom: spacing.md,
+    gap: spacing.lg,
   },
-  headerTitle: {
-    ...typography.title,
-    fontSize: 20,
-    color: colors.secondary,
+  titleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: spacing.md,
+  },
+  pageTitle: {
+    ...typography.display,
+    color: colors.textPrimary,
+  },
+  locationBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    maxWidth: 180,
+    minHeight: 36,
+  },
+  locationText: {
+    fontFamily: fonts.bold,
+    fontSize: 14,
+    color: colors.primary,
   },
   searchRow: {
     flexDirection: 'row',
-    gap: spacing.sm,
     alignItems: 'center',
+    gap: spacing.md,
   },
   searchBox: {
     flex: 1,
+    minHeight: 54,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: spacing.sm,
-    backgroundColor: colors.background,
+    gap: spacing.md,
+    backgroundColor: colors.surface,
     borderWidth: 1,
     borderColor: colors.border,
     borderRadius: radius.md,
-    paddingHorizontal: spacing.md,
-    minHeight: 44,
+    paddingHorizontal: spacing.lg,
   },
   searchInput: {
     flex: 1,
     ...typography.body,
-    fontSize: 14,
     color: colors.textPrimary,
-    paddingVertical: spacing.xs,
+    paddingVertical: 0,
   },
-  filterButton: {
-    width: 44,
-    height: 44,
+  filterBtn: {
+    width: 54,
+    height: 54,
     borderRadius: radius.md,
-    borderWidth: 1,
-    borderColor: colors.border,
-    backgroundColor: colors.background,
+    backgroundColor: colors.mint,
     alignItems: 'center',
     justifyContent: 'center',
-    position: 'relative',
   },
-  filterButtonActive: {
-    backgroundColor: colors.secondary,
-    borderColor: colors.secondary,
-  },
-  filterBadge: {
-    position: 'absolute',
-    top: -4,
-    right: -4,
-    minWidth: 18,
-    height: 18,
-    borderRadius: radius.pill,
-    backgroundColor: colors.primary,
+  chipsRow: {
+    flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'center',
-    paddingHorizontal: 4,
-  },
-  filterBadgeText: {
-    color: colors.white,
-    fontSize: 10,
-    fontWeight: '700',
-  },
-  quickRow: {
     gap: spacing.sm,
-    paddingBottom: 2,
   },
-  pill: {
+  chip: {
+    minHeight: 42,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 5,
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.xs + 2,
+    paddingHorizontal: spacing.lg,
     borderRadius: radius.pill,
+    backgroundColor: colors.surface,
     borderWidth: 1,
     borderColor: colors.border,
-    backgroundColor: colors.background,
   },
-  pillActive: {
-    backgroundColor: colors.primary,
-    borderColor: colors.primary,
-  },
-  pillText: {
-    ...typography.label,
-    fontSize: 12,
-    color: colors.secondary,
-  },
-  pillTextActive: {
-    color: colors.white,
-  },
-  clearPill: {
+  chipIcon: {
+    width: 44,
+    height: 42,
+    borderRadius: radius.pill,
+    backgroundColor: colors.surface,
+    borderWidth: 1,
+    borderColor: colors.border,
+    alignItems: 'center',
     justifyContent: 'center',
-    paddingHorizontal: spacing.sm,
   },
-  clearPillText: {
-    ...typography.label,
-    fontSize: 12,
-    color: colors.error,
+  chipActive: {
+    backgroundColor: colors.textPrimary,
+    borderColor: colors.textPrimary,
+  },
+  chipText: {
+    fontFamily: fonts.semiBold,
+    fontSize: 14,
+    color: colors.textPrimary,
+  },
+  chipTextActive: {
+    color: colors.white,
   },
   centered: {
     flex: 1,
@@ -587,121 +634,115 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   listContent: {
-    padding: spacing.lg,
+    paddingHorizontal: spacing.gutter,
+    paddingBottom: 32,
     flexGrow: 1,
   },
-  listHeader: {
-    gap: spacing.sm,
-    marginBottom: spacing.md,
+  countRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginTop: spacing.xs,
+    marginBottom: spacing.xs,
   },
-  resultCount: {
-    ...typography.caption,
-    color: colors.textSecondary,
-    fontWeight: '500',
+  countTitle: {
+    ...typography.title,
+    color: colors.textPrimary,
+  },
+  sortBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    minHeight: 36,
+  },
+  sortText: {
+    fontFamily: fonts.bold,
+    fontSize: 15,
+    color: colors.textPrimary,
   },
   footerLoader: {
     paddingVertical: spacing.lg,
     alignItems: 'center',
   },
-  emptyCard: {
-    marginTop: spacing.xl,
-    backgroundColor: colors.surface,
-    borderWidth: 1,
-    borderColor: colors.border,
-    borderRadius: radius.lg,
-    padding: spacing.xl,
+  emptyWrap: {
     alignItems: 'center',
+    paddingVertical: spacing.xxl * 1.5,
     gap: spacing.md,
   },
+  emptyIconCircle: {
+    width: 96,
+    height: 96,
+    borderRadius: radius.pill,
+    backgroundColor: colors.mint,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: spacing.xs,
+  },
   emptyTitle: {
-    ...typography.subtitle,
-    fontSize: 17,
-    color: colors.secondary,
+    ...typography.title,
+    fontSize: 24,
+    color: colors.textPrimary,
+    textAlign: 'center',
   },
   emptyBody: {
     ...typography.body,
     color: colors.textSecondary,
     textAlign: 'center',
+    maxWidth: 280,
+    marginBottom: spacing.sm,
   },
-  modalBackdrop: {
+  sheetBackdrop: {
     flex: 1,
-    backgroundColor: 'rgba(17, 24, 39, 0.45)',
+    backgroundColor: 'rgba(21, 46, 39, 0.45)',
     justifyContent: 'flex-end',
   },
   sheet: {
-    backgroundColor: colors.surface,
+    backgroundColor: colors.background,
     borderTopLeftRadius: radius.xl,
     borderTopRightRadius: radius.xl,
-    maxHeight: '82%',
-    paddingBottom: spacing.xl,
+    padding: spacing.gutter,
+    paddingBottom: spacing.xxl,
+    gap: spacing.lg,
   },
   sheetHeader: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingHorizontal: spacing.xl,
-    paddingVertical: spacing.lg,
-    borderBottomWidth: 1,
-    borderBottomColor: colors.border,
   },
   sheetTitle: {
     ...typography.title,
-    fontSize: 18,
-    color: colors.secondary,
+    color: colors.textPrimary,
   },
-  sheetContent: {
-    padding: spacing.xl,
-    gap: spacing.xl,
-  },
-  filterSection: {
+  filterGroup: {
     gap: spacing.sm,
   },
   filterLabel: {
-    ...typography.label,
-    fontSize: 13,
-    color: colors.secondary,
+    fontFamily: fonts.bold,
+    fontSize: 15,
+    color: colors.textPrimary,
   },
-  chipWrap: {
+  modalChipWrap: {
     flexDirection: 'row',
     flexWrap: 'wrap',
     gap: spacing.sm,
   },
-  chip: {
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.sm,
+  modalChip: {
+    minHeight: 42,
+    paddingHorizontal: spacing.lg,
+    justifyContent: 'center',
     borderRadius: radius.pill,
+    backgroundColor: colors.surface,
     borderWidth: 1,
     borderColor: colors.border,
-    backgroundColor: colors.background,
-  },
-  chipActive: {
-    borderColor: colors.primary,
-    backgroundColor: colors.primarySoft,
-  },
-  chipText: {
-    ...typography.caption,
-    color: colors.textPrimary,
-    fontWeight: '500',
-  },
-  chipTextActive: {
-    color: colors.primaryDark,
-    fontWeight: '600',
   },
   cityInput: {
-    minHeight: 46,
+    minHeight: 54,
     borderRadius: radius.md,
     borderWidth: 1,
     borderColor: colors.border,
-    backgroundColor: colors.background,
-    paddingHorizontal: spacing.md,
+    backgroundColor: colors.surface,
+    paddingHorizontal: spacing.lg,
     ...typography.body,
     color: colors.textPrimary,
-  },
-  sheetFooter: {
-    paddingHorizontal: spacing.xl,
-    paddingTop: spacing.md,
-    gap: spacing.sm,
-    borderTopWidth: 1,
-    borderTopColor: colors.border,
   },
 });

@@ -43,13 +43,8 @@ export function ListingCard({ listing, onPress, showStatus = false }: ListingCar
             isGiveaway ? styles.giveawayBadge : styles.swapBadge,
           ]}
         >
-          <Text
-            style={[
-              styles.typeBadgeText,
-              isGiveaway ? styles.giveawayText : styles.swapText,
-            ]}
-          >
-            {isGiveaway ? 'FREE' : 'SWAP'}
+          <Text style={styles.typeBadgeText}>
+            {isGiveaway ? 'Free' : 'Swap'}
           </Text>
         </View>
       </View>
@@ -122,27 +117,28 @@ const styles = StyleSheet.create({
   },
   typeBadge: {
     position: 'absolute',
-    top: spacing.xs + 2,
-    left: spacing.xs + 2,
-    paddingHorizontal: spacing.sm,
-    paddingVertical: 2,
-    borderRadius: radius.sm,
+    top: spacing.sm,
+    left: spacing.sm,
+    paddingHorizontal: spacing.sm + 2,
+    paddingVertical: 3,
+    borderRadius: radius.pill,
   },
   giveawayBadge: {
-    backgroundColor: colors.primary,
+    backgroundColor: colors.free,
   },
   swapBadge: {
-    backgroundColor: colors.secondary,
+    backgroundColor: colors.swap,
   },
   typeBadgeText: {
     ...typography.label,
-    fontSize: 10,
+    fontSize: 11,
+    color: colors.textPrimary,
   },
   giveawayText: {
-    color: colors.white,
+    color: colors.textPrimary,
   },
   swapText: {
-    color: colors.white,
+    color: colors.textPrimary,
   },
   body: {
     flex: 1,

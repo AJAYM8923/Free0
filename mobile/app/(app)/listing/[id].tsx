@@ -157,8 +157,8 @@ export default function ListingDetailScreen() {
                     : styles.swapBadge,
                 ]}
               >
-                <Text style={styles.badgeTextLight}>
-                  {listing.listing_type === 'GIVEAWAY' ? 'GIVEAWAY' : 'SWAP'}
+                <Text style={styles.badgeTextDark}>
+                  {listing.listing_type === 'GIVEAWAY' ? 'Free' : 'Swap'}
                 </Text>
               </View>
               <View style={[styles.badge, styles.neutralBadge]}>
@@ -387,15 +387,15 @@ const styles = StyleSheet.create({
     gap: spacing.sm,
   },
   badge: {
-    paddingHorizontal: spacing.sm + 2,
-    paddingVertical: 4,
-    borderRadius: radius.sm,
+    paddingHorizontal: spacing.md,
+    paddingVertical: 5,
+    borderRadius: radius.pill,
   },
   giveawayBadge: {
-    backgroundColor: colors.primary,
+    backgroundColor: colors.free,
   },
   swapBadge: {
-    backgroundColor: colors.secondary,
+    backgroundColor: colors.swap,
   },
   neutralBadge: {
     backgroundColor: colors.surfaceMuted,

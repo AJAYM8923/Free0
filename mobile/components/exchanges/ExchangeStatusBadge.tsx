@@ -4,12 +4,12 @@ import { colors, radius, spacing, typography } from '../../constants/theme';
 import { ExchangeStatus } from '../../types/api';
 
 const STATUS_META: Record<ExchangeStatus, { label: string; bg: string; fg: string }> = {
-  PENDING: { label: 'Pending', bg: colors.warningSoft, fg: colors.secondary },
-  ACCEPTED: { label: 'Accepted', bg: colors.primarySoft, fg: colors.primaryDark },
+  PENDING: { label: 'Pending', bg: colors.free, fg: '#6E500A' },
+  ACCEPTED: { label: 'Accepted', bg: colors.mint, fg: colors.primary },
   AWAITING_CONFIRMATION: {
     label: 'Confirming',
-    bg: colors.warningSoft,
-    fg: colors.secondary,
+    bg: colors.free,
+    fg: '#6E500A',
   },
   COMPLETED: { label: 'Completed', bg: colors.primary, fg: colors.white },
   REJECTED: { label: 'Rejected', bg: colors.surfaceMuted, fg: colors.textSecondary },

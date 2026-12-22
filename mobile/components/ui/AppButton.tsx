@@ -1,6 +1,7 @@
-import { ActivityIndicator, Pressable, StyleSheet, Text } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
+import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
 
-import { colors, radius, spacing, typography } from '../../constants/theme';
+import { colors, fonts, radius, spacing } from '../../constants/theme';
 
 type ButtonVariant = 'primary' | 'secondary' | 'danger' | 'ghost';
 
@@ -10,6 +11,8 @@ interface AppButtonProps {
   variant?: ButtonVariant;
   loading?: boolean;
   disabled?: boolean;
+  trailingArrow?: boolean;
+  leadingIcon?: keyof typeof Ionicons.glyphMap;
   accessibilityLabel?: string;
 }
 
@@ -19,9 +22,13 @@ export function AppButton({
   variant = 'primary',
   loading = false,
   disabled = false,
+  trailingArrow = false,
+  leadingIcon,
   accessibilityLabel,
 }: AppButtonProps) {
   const isDisabled = disabled || loading;
+  const fgColor =
+    variant === 'primary' || variant === 'danger' ? colors.white : colors.primary;
 
   return (
     <Pressable
@@ -38,12 +45,15 @@ export function AppButton({
       ]}
     >
       {loading ? (
-        <ActivityIndicator
-          size="small"
-          color={variant === 'primary' || variant === 'danger' ? colors.white : colors.secondary}
-        />
+        <ActivityIndicator size="small" color={fgColor} />
       ) : (
-        <Text style={[styles.label, labelVariantStyles[variant]]}>{label}</Text>
+        <View style={styles.content}>
+          {leadingIcon ? <Ionicons name={leadingIcon} size={20} color={fgColor} /> : null}
+          <Text style={[styles.label, labelVariantStyles[variant]]}>{label}</Text>
+          {trailingArrow ? (
+            <Ionicons name="arrow-forward" size={19} color={fgColor} />
+          ) : null}
+        </View>
       )}
     </Pressable>
   );
@@ -51,18 +61,25 @@ export function AppButton({
 
 const styles = StyleSheet.create({
   base: {
-    minHeight: 48,
+    minHeight: 56,
     paddingHorizontal: spacing.xl,
-    borderRadius: radius.md,
+    borderRadius: radius.lg,
     alignItems: 'center',
     justifyContent: 'center',
   },
+  content: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: spacing.sm,
+  },
   label: {
-    ...typography.subtitle,
-    fontSize: 15,
+    fontFamily: fonts.bold,
+    fontSize: 16,
+    lineHeight: 22,
   },
   disabled: {
-    opacity: 0.6,
+    opacity: 0.55,
   },
 });
 
@@ -80,7 +97,7 @@ const variantStyles = StyleSheet.create({
   },
   ghost: {
     backgroundColor: 'transparent',
-    minHeight: 44,
+    minHeight: 48,
   },
 });
 
@@ -95,7 +112,7 @@ const pressedStyles = StyleSheet.create({
     opacity: 0.88,
   },
   ghost: {
-    backgroundColor: colors.surfaceMuted,
+    backgroundColor: colors.mint,
   },
 });
 
@@ -104,12 +121,12 @@ const labelVariantStyles = StyleSheet.create({
     color: colors.white,
   },
   secondary: {
-    color: colors.secondary,
+    color: colors.primary,
   },
   danger: {
     color: colors.white,
   },
   ghost: {
-    color: colors.primaryDark,
+    color: colors.primary,
   },
 });

@@ -4,6 +4,7 @@ import { Link, useRouter } from 'expo-router';
 import { useState } from 'react';
 import { Controller, useForm } from 'react-hook-form';
 import {
+  Image,
   KeyboardAvoidingView,
   Platform,
   ScrollView,
@@ -16,13 +17,16 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { AppButton } from '../../components/ui/AppButton';
 import { AppInput } from '../../components/ui/AppInput';
 import { ErrorBanner } from '../../components/ui/ErrorBanner';
+import { Free0Logo } from '../../components/ui/Free0Logo';
 import { ScreenHeader } from '../../components/ui/ScreenHeader';
-import { colors, spacing, typography } from '../../constants/theme';
+import { colors, fonts, spacing, typography } from '../../constants/theme';
 import { LoginFormValues, loginSchema } from '../../features/auth/schemas';
 import { loginUser } from '../../services/auth';
 import { getApiErrorMessage } from '../../services/errors';
 import { saveTokens } from '../../services/tokenStorage';
 import { useAuthStore } from '../../store/authStore';
+
+const WELCOME_ART = require('../../assets/welcome-art.png');
 
 export default function LoginScreen() {
   const router = useRouter();
@@ -59,7 +63,7 @@ export default function LoginScreen() {
 
   return (
     <SafeAreaView style={styles.safeArea}>
-      <ScreenHeader title="Log In" />
+      <ScreenHeader rightSlot={<Free0Logo size="sm" />} />
       <KeyboardAvoidingView
         style={styles.flex}
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
@@ -67,11 +71,12 @@ export default function LoginScreen() {
         <ScrollView
           contentContainerStyle={styles.container}
           keyboardShouldPersistTaps="handled"
+          showsVerticalScrollIndicator={false}
         >
           <View style={styles.intro}>
             <Text style={styles.heading}>Welcome back</Text>
             <Text style={styles.subtitle}>
-              Sign in to continue swapping and sharing in your community.
+              Log in to see what’s new in your neighbourhood.
             </Text>
           </View>
 
@@ -84,6 +89,7 @@ export default function LoginScreen() {
               render={({ field: { onChange, onBlur, value } }) => (
                 <AppInput
                   label="Email"
+                  leftIcon="mail-outline"
                   placeholder="you@example.com"
                   keyboardType="email-address"
                   autoCapitalize="none"
@@ -102,6 +108,7 @@ export default function LoginScreen() {
               render={({ field: { onChange, onBlur, value } }) => (
                 <AppInput
                   label="Password"
+                  leftIcon="lock-closed-outline"
                   placeholder="Enter your password"
                   isPassword
                   autoCapitalize="none"
@@ -121,7 +128,8 @@ export default function LoginScreen() {
             </View>
 
             <AppButton
-              label="Log In"
+              label="Log in"
+              trailingArrow
               onPress={handleSubmit(onSubmit)}
               loading={mutation.isPending}
             />
@@ -130,8 +138,12 @@ export default function LoginScreen() {
           <View style={styles.bottomRow}>
             <Text style={styles.bottomText}>New to Free0? </Text>
             <Link href="/(auth)/register" style={styles.link}>
-              Create an account
+              Create account
             </Link>
+          </View>
+
+          <View style={styles.artWrap}>
+            <Image source={WELCOME_ART} style={styles.art} resizeMode="contain" />
           </View>
         </ScrollView>
       </KeyboardAvoidingView>
@@ -149,16 +161,17 @@ const styles = StyleSheet.create({
   },
   container: {
     flexGrow: 1,
-    paddingHorizontal: spacing.xl,
-    paddingVertical: spacing.lg,
+    paddingHorizontal: spacing.gutter,
+    paddingTop: spacing.md,
+    paddingBottom: spacing.lg,
     gap: spacing.xl,
   },
   intro: {
     gap: spacing.xs,
   },
   heading: {
-    ...typography.title,
-    color: colors.secondary,
+    ...typography.display,
+    color: colors.textPrimary,
   },
   subtitle: {
     ...typography.body,
@@ -174,16 +187,24 @@ const styles = StyleSheet.create({
   bottomRow: {
     flexDirection: 'row',
     justifyContent: 'center',
-    marginTop: 'auto',
-    paddingTop: spacing.xl,
   },
   bottomText: {
     ...typography.body,
     color: colors.textSecondary,
   },
   link: {
-    ...typography.subtitle,
+    fontFamily: fonts.bold,
     fontSize: 15,
-    color: colors.primaryDark,
+    lineHeight: 22,
+    color: colors.primary,
+  },
+  artWrap: {
+    alignItems: 'center',
+    marginTop: 'auto',
+    paddingTop: spacing.md,
+  },
+  art: {
+    width: 220,
+    height: 190,
   },
 });

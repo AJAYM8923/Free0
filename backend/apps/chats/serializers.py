@@ -32,6 +32,7 @@ class ConversationSerializer(serializers.ModelSerializer):
         source="exchange_request.requested_item.title",
         read_only=True,
     )
+    item_thumbnail_url = serializers.SerializerMethodField()
     other_user = serializers.SerializerMethodField()
     last_message_content = serializers.CharField(read_only=True, allow_null=True)
     last_message_at = serializers.DateTimeField(read_only=True, allow_null=True)
@@ -44,6 +45,7 @@ class ConversationSerializer(serializers.ModelSerializer):
             "exchange_id",
             "exchange_status",
             "item_title",
+            "item_thumbnail_url",
             "other_user",
             "last_message_content",
             "last_message_at",
@@ -51,6 +53,10 @@ class ConversationSerializer(serializers.ModelSerializer):
             "updated_at",
         )
         read_only_fields = fields
+
+    def get_item_thumbnail_url(self, obj: Conversation) -> str | None:
+        images = list(obj.exchange_request.requested_item.images.all())
+        return images[0].image_url if images else None
 
     def get_other_user(self, obj: Conversation) -> dict:
         request = self.context.get("request")

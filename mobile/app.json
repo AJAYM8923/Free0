@@ -38,7 +38,8 @@
         {
           "locationWhenInUsePermission": "Allow Free0 to use your approximate location to find nearby items."
         }
-      ]
+      ],
+      "expo-font"
     ],
     "experiments": {
       "typedRoutes": true

@@ -1,12 +1,13 @@
 import { Ionicons } from '@expo/vector-icons';
-import { zodResolver } from '@hookform/resolvers/zod';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import * as ImagePicker from 'expo-image-picker';
 import { useRouter } from 'expo-router';
-import { useEffect, useState } from 'react';
-import { Controller, useForm } from 'react-hook-form';
+import { useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
+  Image,
   KeyboardAvoidingView,
+  Modal,
   Platform,
   Pressable,
   ScrollView,
@@ -16,105 +17,179 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { ListingPhotoPicker } from '../../../components/listings/ListingPhotoPicker';
 import { AppButton } from '../../../components/ui/AppButton';
 import { AppInput } from '../../../components/ui/AppInput';
 import { ErrorBanner } from '../../../components/ui/ErrorBanner';
-import { colors, radius, spacing, typography } from '../../../constants/theme';
-import {
-  CONDITION_OPTIONS,
-  LISTING_TYPE_OPTIONS,
-  ListingFormValues,
-  listingSchema,
-} from '../../../features/listings/schemas';
+import { ScreenHeader } from '../../../components/ui/ScreenHeader';
+import { colors, fonts, radius, spacing, typography } from '../../../constants/theme';
+import { CONDITION_OPTIONS, formatCondition } from '../../../features/listings/schemas';
 import { fetchMe } from '../../../services/auth';
 import { getApiErrorMessage } from '../../../services/errors';
 import { createListing, fetchCategories } from '../../../services/listings';
 import { CoarseCoordinates, getApproximateLocation } from '../../../services/location';
-import { PickedImageAsset } from '../../../types/api';
+import { ItemCondition, ListingType, PickedImageAsset } from '../../../types/api';
+
+const MAX_PHOTOS = 6;
 
 export default function CreateListingScreen() {
   const router = useRouter();
   const queryClient = useQueryClient();
+  const submittingRef = useRef(false);
+
+  const [step, setStep] = useState<1 | 2>(1);
   const [images, setImages] = useState<PickedImageAsset[]>([]);
+  const [listingType, setListingType] = useState<ListingType>('SWAP');
+  const [title, setTitle] = useState('');
+  const [categoryId, setCategoryId] = useState('');
+  const [condition, setCondition] = useState<ItemCondition>('GOOD');
+  const [description, setDescription] = useState('');
+  const [city, setCity] = useState('');
+  const [locality, setLocality] = useState('');
   const [coords, setCoords] = useState<CoarseCoordinates | null>(null);
   const [locating, setLocating] = useState(false);
-  const [banner, setBanner] = useState<{ tone: 'error' | 'success'; message: string } | null>(
-    null,
-  );
 
-  const { data: categories = [], isLoading: categoriesLoading } = useQuery({
+  const [error, setError] = useState<string | null>(null);
+  const [catPickerOpen, setCatPickerOpen] = useState(false);
+  const [condPickerOpen, setCondPickerOpen] = useState(false);
+  const [areaPickerOpen, setAreaPickerOpen] = useState(false);
+  const [discardOpen, setDiscardOpen] = useState(false);
+
+  const { data: categories = [] } = useQuery({
     queryKey: ['categories'],
     queryFn: fetchCategories,
   });
-
-  const { data: me } = useQuery({
-    queryKey: ['me'],
-    queryFn: fetchMe,
-  });
-
-  const {
-    control,
-    handleSubmit,
-    reset,
-    setValue,
-    getValues,
-    formState: { errors },
-  } = useForm<ListingFormValues>({
-    resolver: zodResolver(listingSchema),
-    defaultValues: {
-      title: '',
-      description: '',
-      category: '',
-      condition: 'GOOD',
-      listing_type: 'SWAP',
-      city: me?.city ?? '',
-      locality: me?.locality ?? '',
-    },
-  });
+  const { data: me } = useQuery({ queryKey: ['me'], queryFn: fetchMe });
 
   useEffect(() => {
-    if (me?.city && !getValues('city')) {
-      setValue('city', me.city);
-    }
-    if (me?.locality && !getValues('locality')) {
-      setValue('locality', me.locality);
-    }
-  }, [getValues, me, setValue]);
+    if (me?.city && !city) setCity(me.city);
+    if (me?.locality && !locality) setLocality(me.locality);
+  }, [city, locality, me]);
+
+  const hasDraft = Boolean(
+    images.length > 0 || title.trim() || description.trim() || categoryId,
+  );
+
+  const resetDraft = () => {
+    setStep(1);
+    setImages([]);
+    setListingType('SWAP');
+    setTitle('');
+    setCategoryId('');
+    setCondition('GOOD');
+    setDescription('');
+    setCoords(null);
+    setError(null);
+  };
 
   const mutation = useMutation({
-    mutationFn: (values: ListingFormValues) =>
+    mutationFn: () =>
       createListing({
-        ...values,
+        category: categoryId,
+        title: title.trim(),
+        description: description.trim(),
+        condition,
+        listing_type: listingType,
+        city: city.trim(),
+        locality: locality.trim(),
         latitude: coords ? coords.latitude.toFixed(6) : undefined,
         longitude: coords ? coords.longitude.toFixed(6) : undefined,
         images,
       }),
     onSuccess: (created) => {
+      submittingRef.current = false;
       void queryClient.invalidateQueries({ queryKey: ['listings'] });
-      setImages([]);
-      setCoords(null);
-      reset({
-        title: '',
-        description: '',
-        category: '',
-        condition: 'GOOD',
-        listing_type: 'SWAP',
-        city: me?.city ?? '',
-        locality: me?.locality ?? '',
-      });
-      setBanner({ tone: 'success', message: 'Listing published!' });
+      resetDraft();
       router.push(`/(app)/listing/${created.id}`);
     },
-    onError: (error) => {
-      setBanner({ tone: 'error', message: getApiErrorMessage(error, 'Could not publish listing.') });
+    onError: (err) => {
+      submittingRef.current = false;
+      setError(getApiErrorMessage(err, 'Could not publish listing. Please try again.'));
     },
   });
 
+  const pickImages = async () => {
+    const remaining = MAX_PHOTOS - images.length;
+    if (remaining <= 0) {
+      setError(`You can upload up to ${MAX_PHOTOS} photos.`);
+      return;
+    }
+    const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
+    if (!perm.granted) {
+      setError('Photo library permission is required to add pictures.');
+      return;
+    }
+    const result = await ImagePicker.launchImageLibraryAsync({
+      mediaTypes: ['images'],
+      allowsMultipleSelection: true,
+      selectionLimit: remaining,
+      quality: 0.85,
+    });
+    if (result.canceled || !result.assets.length) return;
+    const mapped: PickedImageAsset[] = result.assets.slice(0, remaining).map((asset, idx) => {
+      const mimeType = asset.mimeType || 'image/jpeg';
+      const ext = mimeType === 'image/png' ? 'png' : mimeType === 'image/webp' ? 'webp' : 'jpg';
+      return {
+        uri: asset.uri,
+        fileName: asset.fileName || `photo_${Date.now()}_${idx}.${ext}`,
+        mimeType,
+      };
+    });
+    setError(null);
+    setImages((prev) => [...prev, ...mapped]);
+  };
+
+  const handleClose = () => {
+    if (hasDraft) {
+      setDiscardOpen(true);
+    } else {
+      router.replace('/(app)/(tabs)');
+    }
+  };
+
+  const handleContinue = () => {
+    if (title.trim().length < 3) {
+      setError('Enter a title of at least 3 characters.');
+      return;
+    }
+    setError(null);
+    setStep(2);
+  };
+
+  const handlePublish = () => {
+    if (submittingRef.current || mutation.isPending) return;
+    if (!categoryId) {
+      setError('Select a category.');
+      return;
+    }
+    if (description.trim().length < 10) {
+      setError('Add a description of at least 10 characters.');
+      return;
+    }
+    if (!city.trim()) {
+      setError('Select a pickup area.');
+      return;
+    }
+    setError(null);
+    submittingRef.current = true;
+    mutation.mutate();
+  };
+
+  const selectedCategoryName =
+    categories.find((c) => c.id === categoryId)?.name ?? 'Select category';
+  const pickupLabel = [locality.trim(), city.trim()].filter(Boolean).join(', ') || 'Select area';
+
   return (
-    <SafeAreaView style={styles.safeArea} edges={['top']}>
-      <View style={styles.header}>
-        <Text style={styles.headerTitle}>List an Item</Text>
+    <SafeAreaView style={styles.safeArea}>
+      <ScreenHeader
+        title="List an item"
+        icon={step === 1 ? 'close' : 'back'}
+        onBackPress={step === 1 ? handleClose : () => setStep(1)}
+        rightSlot={<Text style={styles.stepLabel}>{step} / 2</Text>}
+      />
+
+      <View style={styles.progressTrack}>
+        <View style={[styles.progressSeg, styles.progressActive]} />
+        <View style={[styles.progressSeg, step === 2 && styles.progressActive]} />
       </View>
 
       <KeyboardAvoidingView
@@ -124,219 +199,349 @@ export default function CreateListingScreen() {
         <ScrollView
           contentContainerStyle={styles.container}
           keyboardShouldPersistTaps="handled"
+          showsVerticalScrollIndicator={false}
         >
-          {banner && <ErrorBanner tone={banner.tone} message={banner.message} />}
+          {step === 1 ? (
+            <>
+              <Text style={styles.heading}>What are you sharing?</Text>
 
-          <ListingPhotoPicker
-            selected={images}
-            onChange={setImages}
-            onError={(msg) => setBanner({ tone: 'error', message: msg })}
-          />
+              {error && <ErrorBanner message={error} />}
 
-          <Controller
-            control={control}
-            name="listing_type"
-            render={({ field: { onChange, value } }) => (
-              <View style={styles.fieldGroup}>
-                <Text style={styles.label}>Listing type</Text>
-                <View style={styles.typeRow}>
-                  {LISTING_TYPE_OPTIONS.map((option) => {
-                    const active = value === option.value;
-                    return (
+              <View style={styles.fieldBlock}>
+                <View style={styles.rowBetween}>
+                  <Text style={styles.label}>Photos</Text>
+                  <Text style={styles.metaText}>
+                    {images.length} of {MAX_PHOTOS}
+                  </Text>
+                </View>
+
+                <ScrollView
+                  horizontal
+                  showsHorizontalScrollIndicator={false}
+                  contentContainerStyle={styles.photoRow}
+                >
+                  {images.map((img, idx) => (
+                    <View key={`${img.uri}-${idx}`} style={styles.photoTile}>
+                      <Image source={{ uri: img.uri }} style={styles.photoImg} />
+                      {idx === 0 && (
+                        <View style={styles.coverBadge}>
+                          <Text style={styles.coverBadgeText}>Cover</Text>
+                        </View>
+                      )}
                       <Pressable
-                        key={option.value}
-                        onPress={() => onChange(option.value)}
-                        accessibilityRole="button"
-                        accessibilityState={{ selected: active }}
-                        style={[styles.typeCard, active && styles.typeCardActive]}
+                        onPress={() => setImages((prev) => prev.filter((_, i) => i !== idx))}
+                        style={styles.removeBtn}
+                        hitSlop={6}
                       >
-                        <Text style={[styles.typeTitle, active && styles.typeTitleActive]}>
-                          {option.label}
-                        </Text>
-                        <Text style={styles.typeHint}>{option.hint}</Text>
+                        <Ionicons name="close" size={14} color={colors.white} />
                       </Pressable>
-                    );
-                  })}
+                    </View>
+                  ))}
+
+                  {images.length < MAX_PHOTOS && (
+                    <Pressable
+                      onPress={() => void pickImages()}
+                      style={styles.addPhotoTile}
+                      accessibilityRole="button"
+                      accessibilityLabel="Add photo"
+                    >
+                      <Ionicons name="camera-outline" size={28} color={colors.primary} />
+                      <Text style={styles.addPhotoText}>Add photo</Text>
+                    </Pressable>
+                  )}
+                </ScrollView>
+                <Text style={styles.helperText}>JPG, PNG or WebP · Up to 5 MB each</Text>
+              </View>
+
+              <View style={styles.fieldBlock}>
+                <Text style={styles.label}>Listing type</Text>
+                <View style={styles.typeGrid}>
+                  <Pressable
+                    onPress={() => setListingType('SWAP')}
+                    style={[
+                      styles.typeCard,
+                      listingType === 'SWAP' && styles.typeCardActive,
+                    ]}
+                  >
+                    <View style={styles.rowBetween}>
+                      <Ionicons name="swap-horizontal" size={22} color={colors.primary} />
+                      {listingType === 'SWAP' && (
+                        <Ionicons name="checkmark" size={20} color={colors.primary} />
+                      )}
+                    </View>
+                    <Text
+                      style={[
+                        styles.typeTitle,
+                        listingType === 'SWAP' && { color: colors.primary },
+                      ]}
+                    >
+                      Swap
+                    </Text>
+                    <Text style={styles.typeSub}>Trade for an item</Text>
+                  </Pressable>
+
+                  <Pressable
+                    onPress={() => setListingType('GIVEAWAY')}
+                    style={[
+                      styles.typeCard,
+                      listingType === 'GIVEAWAY' && styles.typeCardActive,
+                    ]}
+                  >
+                    <View style={styles.rowBetween}>
+                      <Ionicons name="gift-outline" size={22} color={colors.textPrimary} />
+                      {listingType === 'GIVEAWAY' && (
+                        <Ionicons name="checkmark" size={20} color={colors.primary} />
+                      )}
+                    </View>
+                    <Text
+                      style={[
+                        styles.typeTitle,
+                        listingType === 'GIVEAWAY' && { color: colors.primary },
+                      ]}
+                    >
+                      Give away
+                    </Text>
+                    <Text style={styles.typeSub}>Offer it for free</Text>
+                  </Pressable>
                 </View>
               </View>
-            )}
-          />
 
-          <Controller
-            control={control}
-            name="title"
-            render={({ field: { onChange, onBlur, value } }) => (
               <AppInput
-                label="Title"
-                placeholder="e.g. Acoustic guitar, Study table"
-                value={value}
-                onChangeText={onChange}
-                onBlur={onBlur}
-                error={errors.title?.message}
+                label="Item title"
+                placeholder="City bicycle"
+                value={title}
+                onChangeText={setTitle}
+                maxLength={120}
               />
-            )}
-          />
 
-          <Controller
-            control={control}
-            name="description"
-            render={({ field: { onChange, onBlur, value } }) => (
+              <View style={{ marginTop: spacing.md }}>
+                <AppButton label="Continue" trailingArrow onPress={handleContinue} />
+              </View>
+            </>
+          ) : (
+            <>
+              <Text style={styles.heading}>A few more details</Text>
+
+              {error && <ErrorBanner message={error} />}
+
+              <View style={styles.fieldBlock}>
+                <Text style={styles.label}>Category</Text>
+                <Pressable
+                  onPress={() => setCatPickerOpen(true)}
+                  style={styles.selectField}
+                >
+                  <Ionicons name="grid-outline" size={20} color={colors.textSecondary} />
+                  <Text
+                    style={[
+                      styles.selectText,
+                      !categoryId && { color: colors.textSecondary },
+                    ]}
+                  >
+                    {selectedCategoryName}
+                  </Text>
+                  <Ionicons name="chevron-down" size={18} color={colors.textSecondary} />
+                </Pressable>
+              </View>
+
+              <View style={styles.fieldBlock}>
+                <Text style={styles.label}>Condition</Text>
+                <Pressable
+                  onPress={() => setCondPickerOpen(true)}
+                  style={styles.selectField}
+                >
+                  <Ionicons name="star-outline" size={20} color={colors.textSecondary} />
+                  <Text style={styles.selectText}>{formatCondition(condition)}</Text>
+                  <Ionicons name="chevron-down" size={18} color={colors.textSecondary} />
+                </Pressable>
+              </View>
+
               <AppInput
                 label="Description"
-                placeholder="Describe condition, size, or what you'd like to swap for"
+                placeholder="Describe condition, size, or what you'd like to swap for."
                 multiline
                 maxLength={2000}
-                value={value}
-                onChangeText={onChange}
-                onBlur={onBlur}
-                error={errors.description?.message}
+                value={description}
+                onChangeText={setDescription}
               />
-            )}
-          />
 
-          <Controller
-            control={control}
-            name="category"
-            render={({ field: { onChange, value } }) => (
-              <View style={styles.fieldGroup}>
-                <Text style={styles.label}>Category</Text>
-                {categoriesLoading ? (
-                  <ActivityIndicator size="small" color={colors.primary} />
-                ) : (
-                  <View style={styles.chipWrap}>
-                    {categories.map((cat) => {
-                      const active = value === cat.id;
-                      return (
-                        <Pressable
-                          key={cat.id}
-                          onPress={() => onChange(cat.id)}
-                          accessibilityRole="button"
-                          accessibilityState={{ selected: active }}
-                          style={[styles.chip, active && styles.chipActive]}
-                        >
-                          <Text style={[styles.chipText, active && styles.chipTextActive]}>
-                            {cat.name}
-                          </Text>
-                        </Pressable>
-                      );
-                    })}
-                  </View>
-                )}
-                {errors.category?.message && (
-                  <Text style={styles.errorText}>{errors.category.message}</Text>
-                )}
+              <View style={styles.fieldBlock}>
+                <Text style={styles.label}>Pickup area</Text>
+                <Pressable
+                  onPress={() => setAreaPickerOpen(true)}
+                  style={styles.selectField}
+                >
+                  <Ionicons name="location-outline" size={20} color={colors.textSecondary} />
+                  <Text
+                    style={[
+                      styles.selectText,
+                      !city.trim() && { color: colors.textSecondary },
+                    ]}
+                  >
+                    {pickupLabel}
+                  </Text>
+                  <Ionicons name="chevron-down" size={18} color={colors.textSecondary} />
+                </Pressable>
+                <Text style={styles.helperText}>
+                  Only your approximate area is shown publicly.
+                </Text>
               </View>
-            )}
-          />
 
-          <Controller
-            control={control}
-            name="condition"
-            render={({ field: { onChange, value } }) => (
-              <View style={styles.fieldGroup}>
-                <Text style={styles.label}>Condition</Text>
-                <View style={styles.chipWrap}>
-                  {CONDITION_OPTIONS.map((option) => {
-                    const active = value === option.value;
-                    return (
-                      <Pressable
-                        key={option.value}
-                        onPress={() => onChange(option.value)}
-                        accessibilityRole="button"
-                        accessibilityState={{ selected: active }}
-                        style={[styles.chip, active && styles.chipActive]}
-                      >
-                        <Text style={[styles.chipText, active && styles.chipTextActive]}>
-                          {option.label}
-                        </Text>
-                      </Pressable>
-                    );
-                  })}
-                </View>
+              <View style={{ marginTop: spacing.md }}>
+                <AppButton
+                  label="Publish listing"
+                  loading={mutation.isPending}
+                  onPress={handlePublish}
+                />
               </View>
-            )}
-          />
-
-          <Controller
-            control={control}
-            name="city"
-            render={({ field: { onChange, onBlur, value } }) => (
-              <AppInput
-                label="City"
-                placeholder="e.g. Kochi"
-                value={value}
-                onChangeText={onChange}
-                onBlur={onBlur}
-                error={errors.city?.message}
-              />
-            )}
-          />
-
-          <Controller
-            control={control}
-            name="locality"
-            render={({ field: { onChange, onBlur, value } }) => (
-              <AppInput
-                label="Locality (optional)"
-                placeholder="e.g. Kakkanad"
-                hint="Exact residential addresses are never shown publicly."
-                value={value}
-                onChangeText={onChange}
-                onBlur={onBlur}
-                error={errors.locality?.message}
-              />
-            )}
-          />
-
-          <Pressable
-            onPress={async () => {
-              if (coords) {
-                setCoords(null);
-                return;
-              }
-              setLocating(true);
-              setBanner(null);
-              try {
-                const next = await getApproximateLocation();
-                setCoords(next);
-              } catch (err) {
-                setBanner({
-                  tone: 'error',
-                  message:
-                    err instanceof Error ? err.message : 'Unable to get location.',
-                });
-              } finally {
-                setLocating(false);
-              }
-            }}
-            style={[styles.locationToggle, coords && styles.locationToggleActive]}
-          >
-            {locating ? (
-              <ActivityIndicator size="small" color={colors.primaryDark} />
-            ) : (
-              <Ionicons
-                name={coords ? 'checkmark-circle' : 'navigate-outline'}
-                size={18}
-                color={colors.primaryDark}
-              />
-            )}
-            <Text style={styles.locationToggleText}>
-              {coords
-                ? 'Approximate area attached (tap to clear)'
-                : 'Attach approximate area for nearby search (optional)'}
-            </Text>
-          </Pressable>
-
-          <AppButton
-            label="Publish Listing"
-            onPress={handleSubmit((values) => {
-              setBanner(null);
-              mutation.mutate(values);
-            })}
-            loading={mutation.isPending}
-          />
+            </>
+          )}
         </ScrollView>
       </KeyboardAvoidingView>
+
+      <Modal
+        visible={catPickerOpen}
+        transparent
+        animationType="slide"
+        onRequestClose={() => setCatPickerOpen(false)}
+      >
+        <View style={styles.sheetBackdrop}>
+          <View style={[styles.sheet, { maxHeight: '75%' }]}>
+            <View style={styles.rowBetween}>
+              <Text style={styles.sheetTitle}>Select category</Text>
+              <Pressable onPress={() => setCatPickerOpen(false)} hitSlop={8}>
+                <Ionicons name="close" size={24} color={colors.textPrimary} />
+              </Pressable>
+            </View>
+            <ScrollView contentContainerStyle={{ gap: spacing.xs }}>
+              {categories.map((cat) => (
+                <Pressable
+                  key={cat.id}
+                  onPress={() => {
+                    setCategoryId(cat.id);
+                    setCatPickerOpen(false);
+                  }}
+                  style={styles.optionRow}
+                >
+                  <Text style={styles.optionText}>{cat.name}</Text>
+                  {categoryId === cat.id && (
+                    <Ionicons name="checkmark" size={20} color={colors.primary} />
+                  )}
+                </Pressable>
+              ))}
+            </ScrollView>
+          </View>
+        </View>
+      </Modal>
+
+      <Modal
+        visible={condPickerOpen}
+        transparent
+        animationType="slide"
+        onRequestClose={() => setCondPickerOpen(false)}
+      >
+        <View style={styles.sheetBackdrop}>
+          <View style={styles.sheet}>
+            <View style={styles.rowBetween}>
+              <Text style={styles.sheetTitle}>Select condition</Text>
+              <Pressable onPress={() => setCondPickerOpen(false)} hitSlop={8}>
+                <Ionicons name="close" size={24} color={colors.textPrimary} />
+              </Pressable>
+            </View>
+            {CONDITION_OPTIONS.map((opt) => (
+              <Pressable
+                key={opt.value}
+                onPress={() => {
+                  setCondition(opt.value);
+                  setCondPickerOpen(false);
+                }}
+                style={styles.optionRow}
+              >
+                <Text style={styles.optionText}>{opt.label}</Text>
+                {condition === opt.value && (
+                  <Ionicons name="checkmark" size={20} color={colors.primary} />
+                )}
+              </Pressable>
+            ))}
+          </View>
+        </View>
+      </Modal>
+
+      <Modal
+        visible={areaPickerOpen}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setAreaPickerOpen(false)}
+      >
+        <View style={styles.modalBackdrop}>
+          <View style={styles.modalCard}>
+            <Text style={styles.sheetTitle}>Pickup area</Text>
+            <AppInput label="City" placeholder="Kochi" value={city} onChangeText={setCity} />
+            <AppInput
+              label="Locality (optional)"
+              placeholder="Kakkanad"
+              value={locality}
+              onChangeText={setLocality}
+            />
+            <Pressable
+              onPress={async () => {
+                setLocating(true);
+                try {
+                  setCoords(await getApproximateLocation());
+                } catch (err) {
+                  setError(
+                    err instanceof Error ? err.message : 'Unable to get location.',
+                  );
+                } finally {
+                  setLocating(false);
+                }
+              }}
+              style={styles.gpsBtn}
+            >
+              {locating ? (
+                <ActivityIndicator size="small" color={colors.primary} />
+              ) : (
+                <Ionicons
+                  name={coords ? 'checkmark-circle' : 'navigate-outline'}
+                  size={18}
+                  color={colors.primary}
+                />
+              )}
+              <Text style={styles.gpsText}>
+                {coords
+                  ? 'Approximate GPS attached'
+                  : 'Use approximate GPS for nearby search'}
+              </Text>
+            </Pressable>
+            <AppButton label="Done" onPress={() => setAreaPickerOpen(false)} />
+          </View>
+        </View>
+      </Modal>
+
+      <Modal
+        visible={discardOpen}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setDiscardOpen(false)}
+      >
+        <View style={styles.modalBackdrop}>
+          <View style={styles.modalCard}>
+            <Text style={styles.sheetTitle}>Discard draft?</Text>
+            <Text style={styles.metaText}>
+              Your selected photos and entered details will be cleared.
+            </Text>
+            <AppButton label="Keep editing" onPress={() => setDiscardOpen(false)} />
+            <AppButton
+              label="Discard draft"
+              variant="danger"
+              onPress={() => {
+                setDiscardOpen(false);
+                resetDraft();
+                router.replace('/(app)/(tabs)');
+              }}
+            />
+          </View>
+        </View>
+      </Modal>
     </SafeAreaView>
   );
 }
@@ -349,32 +554,115 @@ const styles = StyleSheet.create({
   flex: {
     flex: 1,
   },
-  header: {
-    paddingHorizontal: spacing.xl,
-    paddingVertical: spacing.md,
-    borderBottomWidth: 1,
-    borderBottomColor: colors.border,
-    backgroundColor: colors.surface,
+  stepLabel: {
+    fontFamily: fonts.bold,
+    fontSize: 15,
+    color: colors.textPrimary,
   },
-  headerTitle: {
-    ...typography.title,
-    fontSize: 20,
-    color: colors.secondary,
+  progressTrack: {
+    flexDirection: 'row',
+    gap: spacing.sm,
+    paddingHorizontal: spacing.gutter,
+    marginBottom: spacing.sm,
+  },
+  progressSeg: {
+    flex: 1,
+    height: 4,
+    borderRadius: radius.pill,
+    backgroundColor: colors.border,
+  },
+  progressActive: {
+    backgroundColor: colors.primary,
   },
   container: {
-    padding: spacing.xl,
-    gap: spacing.lg,
+    paddingHorizontal: spacing.gutter,
+    paddingTop: spacing.md,
     paddingBottom: spacing.xxl,
+    gap: spacing.xl,
   },
-  fieldGroup: {
-    gap: spacing.xs + 2,
+  heading: {
+    ...typography.display,
+    color: colors.textPrimary,
+  },
+  fieldBlock: {
+    gap: spacing.sm,
+  },
+  rowBetween: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
   },
   label: {
-    ...typography.label,
-    fontSize: 13,
-    color: colors.secondary,
+    fontFamily: fonts.bold,
+    fontSize: 15,
+    color: colors.textPrimary,
   },
-  typeRow: {
+  metaText: {
+    ...typography.caption,
+    color: colors.textSecondary,
+  },
+  helperText: {
+    ...typography.caption,
+    color: colors.textSecondary,
+  },
+  photoRow: {
+    gap: spacing.md,
+  },
+  photoTile: {
+    width: 154,
+    height: 154,
+    borderRadius: radius.lg,
+    overflow: 'hidden',
+    position: 'relative',
+    backgroundColor: colors.surfaceMuted,
+  },
+  photoImg: {
+    width: '100%',
+    height: '100%',
+  },
+  coverBadge: {
+    position: 'absolute',
+    top: spacing.sm,
+    left: spacing.sm,
+    backgroundColor: colors.surface,
+    paddingHorizontal: spacing.md,
+    paddingVertical: 3,
+    borderRadius: radius.pill,
+  },
+  coverBadgeText: {
+    fontFamily: fonts.bold,
+    fontSize: 12,
+    color: colors.textPrimary,
+  },
+  removeBtn: {
+    position: 'absolute',
+    top: spacing.sm,
+    right: spacing.sm,
+    width: 26,
+    height: 26,
+    borderRadius: radius.pill,
+    backgroundColor: 'rgba(21, 46, 39, 0.72)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  addPhotoTile: {
+    width: 154,
+    height: 154,
+    borderRadius: radius.lg,
+    borderWidth: 1.5,
+    borderStyle: 'dashed',
+    borderColor: colors.primary,
+    backgroundColor: colors.mint,
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: spacing.xs,
+  },
+  addPhotoText: {
+    fontFamily: fonts.bold,
+    fontSize: 15,
+    color: colors.primary,
+  },
+  typeGrid: {
     flexDirection: 'row',
     gap: spacing.md,
   },
@@ -383,76 +671,96 @@ const styles = StyleSheet.create({
     backgroundColor: colors.surface,
     borderWidth: 1,
     borderColor: colors.border,
-    borderRadius: radius.md,
-    padding: spacing.md,
-    gap: 2,
+    borderRadius: radius.lg,
+    padding: spacing.lg,
+    gap: spacing.xs,
+    minHeight: 112,
   },
   typeCardActive: {
+    backgroundColor: colors.mint,
     borderColor: colors.primary,
-    backgroundColor: colors.primarySoft,
+    borderWidth: 1.5,
   },
   typeTitle: {
-    ...typography.subtitle,
-    fontSize: 15,
+    fontFamily: fonts.bold,
+    fontSize: 17,
     color: colors.textPrimary,
+    marginTop: spacing.xs,
   },
-  typeTitleActive: {
-    color: colors.primaryDark,
-  },
-  typeHint: {
+  typeSub: {
     ...typography.caption,
-    fontSize: 12,
     color: colors.textSecondary,
   },
-  chipWrap: {
+  selectField: {
+    minHeight: 54,
     flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: spacing.sm,
-  },
-  chip: {
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.sm,
-    borderRadius: radius.pill,
+    alignItems: 'center',
+    gap: spacing.md,
+    backgroundColor: colors.surface,
     borderWidth: 1,
     borderColor: colors.border,
-    backgroundColor: colors.surface,
+    borderRadius: radius.md,
+    paddingHorizontal: spacing.lg,
   },
-  chipActive: {
-    borderColor: colors.primary,
-    backgroundColor: colors.primarySoft,
-  },
-  chipText: {
-    ...typography.caption,
+  selectText: {
+    flex: 1,
+    ...typography.body,
     color: colors.textPrimary,
-    fontWeight: '500',
   },
-  chipTextActive: {
-    color: colors.primaryDark,
-    fontWeight: '600',
+  sheetBackdrop: {
+    flex: 1,
+    backgroundColor: 'rgba(21, 46, 39, 0.45)',
+    justifyContent: 'flex-end',
   },
-  errorText: {
-    ...typography.caption,
-    color: colors.error,
+  sheet: {
+    backgroundColor: colors.background,
+    borderTopLeftRadius: radius.xl,
+    borderTopRightRadius: radius.xl,
+    padding: spacing.gutter,
+    paddingBottom: spacing.xxl,
+    gap: spacing.md,
   },
-  locationToggle: {
+  sheetTitle: {
+    ...typography.title,
+    color: colors.textPrimary,
+  },
+  optionRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    minHeight: 52,
+    borderBottomWidth: 1,
+    borderBottomColor: colors.border,
+  },
+  optionText: {
+    ...typography.body,
+    color: colors.textPrimary,
+  },
+  modalBackdrop: {
+    flex: 1,
+    backgroundColor: 'rgba(21, 46, 39, 0.45)',
+    justifyContent: 'center',
+    padding: spacing.gutter,
+  },
+  modalCard: {
+    backgroundColor: colors.surface,
+    borderRadius: radius.xl,
+    padding: spacing.xl,
+    gap: spacing.md,
+  },
+  gpsBtn: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.sm,
+    minHeight: 48,
     paddingHorizontal: spacing.md,
-    paddingVertical: spacing.md,
     borderRadius: radius.md,
-    borderWidth: 1,
-    borderColor: colors.border,
-    backgroundColor: colors.surface,
+    backgroundColor: colors.mint,
   },
-  locationToggleActive: {
-    borderColor: colors.primary,
-    backgroundColor: colors.primarySoft,
-  },
-  locationToggleText: {
-    ...typography.caption,
-    color: colors.secondary,
-    fontWeight: '500',
+  gpsText: {
+    fontFamily: fonts.semiBold,
+    fontSize: 14,
+    color: colors.primary,
     flex: 1,
   },
 });
