@@ -45,7 +45,7 @@ export default function LoginScreen() {
       await saveTokens(data.tokens);
       queryClient.setQueryData(['me'], data.user);
       setAuthenticated(true);
-      router.replace('/(app)');
+      router.replace('/(app)/(tabs)');
     },
     onError: (error) => {
       setFormError(getApiErrorMessage(error, 'Unable to log in. Check your credentials.'));

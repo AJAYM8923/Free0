@@ -57,21 +57,34 @@ All public auth endpoints are rate-limited (`auth_register`: `10/h`, `auth_login
 
 ---
 
+## Implemented Endpoints (Phase 3)
+
+### Categories (`/api/v1/categories/`)
+- `GET /api/v1/categories/` — Public list of active categories ordered by `sort_order, name`.
+
+### Listings (`/api/v1/listings/`)
+Public responses exclude `latitude`, `longitude`, `owner.email`, and `images[].storage_id`.
+
+- `GET /api/v1/listings/` — Public paginated list of `AVAILABLE` listings from active users.
+- `POST /api/v1/listings/` *(Auth)* — Create a listing (`multipart/form-data` with up to 6 `images` or JSON). Validates JPG/JPEG/PNG/WEBP, 5 MB max each, Pillow integrity check.
+- `GET /api/v1/listings/my/` *(Auth)* — Authenticated owner's non-removed listings (optional `?status=` filter).
+- `GET /api/v1/listings/{id}/` — Public for `AVAILABLE`; owner may view own `INACTIVE`/`RESERVED`/`COMPLETED`.
+- `PATCH /api/v1/listings/{id}/` *(Auth, Owner)* — Update listing fields or toggle status between `AVAILABLE` and `INACTIVE` only.
+- `DELETE /api/v1/listings/{id}/` *(Auth, Owner)* — Soft-removes (`status=REMOVED`); rejects `RESERVED` listings.
+- `POST /api/v1/listings/{id}/images/` *(Auth, Owner)* — Upload additional photo(s) up to 6 total.
+- `DELETE /api/v1/listings/{id}/images/{image_id}/` *(Auth, Owner)* — Delete a single listing photo.
+
+---
+
 ## Planned Endpoints (Future Phases)
+
+### Discovery (Phase 4)
+- `GET /api/v1/listings/nearby/`
+- Search, category/type/condition/distance filters, sorting on `GET /api/v1/listings/`
 
 ### Users (Phase 8)
 - `POST /api/v1/users/{id}/block/`
 - `DELETE /api/v1/users/{id}/block/`
-
-### Categories & Listings (Phase 3–4)
-- `GET /api/v1/categories/`
-- `GET /api/v1/listings/`
-- `POST /api/v1/listings/`
-- `GET /api/v1/listings/nearby/`
-- `GET /api/v1/listings/my/`
-- `GET /api/v1/listings/{id}/`
-- `PATCH /api/v1/listings/{id}/`
-- `DELETE /api/v1/listings/{id}/`
 
 ### Exchanges (Phase 5)
 - `POST /api/v1/exchanges/`

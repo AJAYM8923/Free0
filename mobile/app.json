@@ -26,7 +26,13 @@
     },
     "plugins": [
       "expo-router",
-      "expo-secure-store"
+      "expo-secure-store",
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Allow Free0 to access your photos so you can upload item pictures."
+        }
+      ]
     ],
     "experiments": {
       "typedRoutes": true

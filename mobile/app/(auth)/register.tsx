@@ -50,7 +50,7 @@ export default function RegisterScreen() {
       await saveTokens(data.tokens);
       queryClient.setQueryData(['me'], data.user);
       setAuthenticated(true);
-      router.replace('/(app)');
+      router.replace('/(app)/(tabs)');
     },
     onError: (error) => {
       setFormError(getApiErrorMessage(error, 'Unable to create your account.'));

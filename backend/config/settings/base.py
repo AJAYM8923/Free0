@@ -41,6 +41,8 @@ THIRD_PARTY_APPS = [
 
 LOCAL_APPS = [
     "apps.users",
+    "apps.categories",
+    "apps.listings",
     "common",
 ]
 

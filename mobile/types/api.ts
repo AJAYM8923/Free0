@@ -57,3 +57,63 @@ export interface UpdateProfilePayload {
   latitude?: string | null;
   longitude?: string | null;
 }
+
+export interface Category {
+  id: string;
+  name: string;
+  slug: string;
+  icon: string;
+  sort_order: number;
+}
+
+export type ItemCondition = 'BRAND_NEW' | 'LIKE_NEW' | 'GOOD' | 'FAIR' | 'POOR';
+export type ListingType = 'SWAP' | 'GIVEAWAY';
+export type ListingStatus =
+  | 'AVAILABLE'
+  | 'RESERVED'
+  | 'COMPLETED'
+  | 'INACTIVE'
+  | 'REMOVED';
+
+export interface ListingImage {
+  id: string;
+  image_url: string;
+  display_order: number;
+}
+
+export interface ListingOwner {
+  id: string;
+  display_name: string;
+  avatar_url: string;
+  city: string;
+  locality: string;
+}
+
+export interface Listing {
+  id: string;
+  owner: ListingOwner;
+  category: Category;
+  title: string;
+  description: string;
+  condition: ItemCondition;
+  listing_type: ListingType;
+  status: ListingStatus;
+  city: string;
+  locality: string;
+  images: ListingImage[];
+  created_at: string;
+  updated_at: string;
+}
+
+export interface PaginatedResponse<T> {
+  count: number;
+  next: string | null;
+  previous: string | null;
+  results: T[];
+}
+
+export interface PickedImageAsset {
+  uri: string;
+  fileName: string;
+  mimeType: string;
+}

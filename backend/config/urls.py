@@ -16,6 +16,8 @@ urlpatterns = [
     path("api/v1/", include("common.urls")),
     path("api/v1/auth/", include("apps.users.auth_urls")),
     path("api/v1/users/", include("apps.users.user_urls")),
+    path("api/v1/categories/", include("apps.categories.urls")),
+    path("api/v1/listings/", include("apps.listings.urls")),
 ]
 
 if settings.DEBUG:

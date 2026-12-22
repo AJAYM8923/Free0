@@ -68,3 +68,15 @@
 - **Status:** Accepted (Supersedes temporary `--legacy-peer-deps` note)
 - **Decision:** Installed `react-dom@19.3.0` and `react-native-web@0.22.0` to match the template's pinned `react@19.3.0`, enabling browser-based dev testing (`npm run web`) without `--legacy-peer-deps`.
 - **Note:** Android remains the primary target; web tokens stay in memory only (`services/tokenStorage.ts`), so a full browser refresh signs out.
+
+## ADR-012: Listing Image Adapter & Soft Removal
+- **Date:** 2026-12-22
+- **Status:** Accepted
+- **Decision:** Isolate local photo validation/persistence inside `apps/listings/media.py` using Django's `default_storage` (JPEG/PNG/WEBP, 5 MB max, max 6 per listing, Pillow `verify()` check), and store only URL + `storage_id` in PostgreSQL. Soft-remove listings (`status = REMOVED`) via `DELETE` and use `on_delete=PROTECT` on `Listing.owner` / `Listing.category`.
+- **Reason:** Makes swapping local storage to Cloudinary in Phase 9 a single-module change and preserves referential integrity for future exchanges and reviews.
+
+## ADR-013: Phase 3 Bottom Tabs Without Dead Placeholder Screens
+- **Date:** 2026-12-22
+- **Status:** Accepted
+- **Decision:** Ship 4 active tabs in Phase 3 (**Home**, **List Item**, **My Items**, **Profile**) and add **Explore** (Phase 4) and **Chats** (Phase 6) incrementally as those features are built.
+- **Reason:** Avoids presenting empty placeholder tabs before their real APIs exist.

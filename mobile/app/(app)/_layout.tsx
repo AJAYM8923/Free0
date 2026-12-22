@@ -9,6 +9,12 @@ export default function AppLayout() {
         headerShown: false,
         contentStyle: { backgroundColor: colors.background },
       }}
-    />
+    >
+      <Stack.Screen name="(tabs)" />
+      <Stack.Screen name="listing/[id]" />
+      <Stack.Screen name="listing/edit/[id]" />
+      <Stack.Screen name="edit-profile" />
+      <Stack.Screen name="settings" />
+    </Stack>
   );
 }

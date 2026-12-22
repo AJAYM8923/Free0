@@ -2,6 +2,14 @@
 
 All notable changes to Free0 will be documented in this file.
 
+## [Unreleased] — Phase 3: Categories & Item Listings
+
+### Added
+- `apps.categories` app with `Category` model, Django Admin, idempotent seed migration (`0002_seed_categories`) for 11 MVP categories, and `GET /api/v1/categories/`.
+- `apps.listings` app with `Listing` and `ListingImage` models, DB constraints/indexes, Pillow-based upload validator & storage adapter (`media.py`), object-level ownership permissions, service layer (`services.py`), soft removal, and `/api/v1/listings/` CRUD + image upload/delete endpoints.
+- Backend tests for categories, multipart image uploads, spoofed/oversized image rejection, `RENTAL` rejection, privacy guarantees, ownership guards, status transitions, and soft delete (**27/27 tests passing**).
+- Mobile: `expo-image-picker`, cross-platform `FormData` upload support (native + web), bottom tabs (**Home**, **List Item**, **My Items**, **Profile**), `ListingCard`, `ListingPhotoPicker`, listing detail screen, and edit listing screen with photo add/delete.
+
 ## [Unreleased] — Phase 2: Authentication & Profiles
 
 ### Added

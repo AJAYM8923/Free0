@@ -2,60 +2,51 @@
 
 ## Current Phase
 
-**Phase 2 — Authentication & User Profiles** (implemented and verified; live device UX test pending manual run)
+**Phase 3 — Categories & Item Listings** (implemented and verified; interactive UI test pending manual run)
 
 ## Completed Phases
 
 ### Phase 1 — Project Foundation ✅
-- [x] Git repo, `.gitignore`, `AGENTS.md`, `CHANGELOG.md`, `README.md`, and `docs/`
-- [x] Django 5.2 LTS + DRF + Simple JWT (`token_blacklist`) + DRF Spectacular + PostgreSQL (`16/main`)
-- [x] Custom UUID email-based `users.User` model + initial migration (`0001_initial`) applied to PostgreSQL
-- [x] `GET /api/v1/health/`, OpenAPI schema, and Swagger UI
-- [x] Expo SDK 58 + TypeScript + Expo Router + theme tokens + Axios API client
-- [x] Full Phase 1 pytest suite verified against PostgreSQL (**9 passed in 4.45s**)
+- Git repo, docs, Django 5.2 LTS + DRF + Simple JWT (`token_blacklist`) + DRF Spectacular + PostgreSQL (`16/main`)
+- Custom UUID email-based `users.User` model, `GET /api/v1/health/`, OpenAPI/Swagger
+- Expo SDK 58 + TypeScript + Expo Router + theme tokens + Axios API client
 
 ### Phase 2 — Authentication & User Profiles ✅
-- [x] `apps.users.Profile` model (UUID PK, approximate location, lat/lon DB check constraints), `post_save` auto-provision signal, Django Admin inline, migration `0002_profile` applied
-- [x] Scoped rate limiting (`common/throttles.py`) for `auth_register` (10/h), `auth_login` (20/h), `auth_refresh` (60/h), `auth_password_reset` (5/h)
-- [x] Service layer (`apps/users/services.py`) for registration, login, token rotation/blacklisting, password reset (no email enumeration + session revocation), profile updates, and password-confirmed account anonymization/deactivation
+- `apps.users.Profile`, auto-provision signal, Django Admin inline, rate-limited auth endpoints (`register`, `login`, `refresh`, `logout`, `password-reset`, `password-reset-confirm`), `users/me/` (`GET`/`PATCH`/`DELETE`), public `users/{id}/`
+- Mobile `expo-secure-store` persistence, single-flight Axios refresh interceptor, Zustand auth store, TanStack Query, RHF + Zod, reusable UI primitives, auth & profile screens
+- Verified web testing support (`react-dom@19.3.0`, `react-native-web@0.22.0`, cross-platform logout `Modal`)
+
+### Phase 3 — Categories & Item Listings ✅
+- [x] `apps.categories` app: `Category` model, Django Admin, idempotent seed migration (`0002_seed_categories`) with 11 MVP categories, `GET /api/v1/categories/`
+- [x] `apps.listings` app: `Listing` and `ListingImage` models with DB check constraints & indexes (`status`/`created_at`, `category`/`status`, `listing_type`/`status`, `owner`/`status`), `on_delete=PROTECT` on `owner`/`category`, Django Admin with image inline
+- [x] Image validation & storage adapter (`apps/listings/media.py`): JPEG/PNG/WEBP only, 5 MB max per image, max 6 images per listing, Pillow `verify()` integrity check, cleanup on failure, local `MEDIA_ROOT` storage ready to swap to Cloudinary in Phase 9
+- [x] Object-level ownership permission (`IsListingOwnerOrReadOnly`), service layer (`apps/listings/services.py`), soft removal (`status=REMOVED`), and guards preventing direct edits to `RESERVED`/`COMPLETED`/`REMOVED` statuses
 - [x] Endpoints:
-  - `POST /api/v1/auth/register/`
-  - `POST /api/v1/auth/login/`
-  - `POST /api/v1/auth/refresh/`
-  - `POST /api/v1/auth/logout/`
-  - `POST /api/v1/auth/password-reset/`
-  - `POST /api/v1/auth/password-reset-confirm/`
-  - `GET / PATCH / DELETE /api/v1/users/me/`
-  - `GET /api/v1/users/{id}/` (public fields only — no email, lat/lon, storage IDs, or staff flags)
-- [x] Comprehensive backend tests (`test_auth.py`, `test_users.py`) — fixed 2 bugs caught by tests (stale cached `profile` relation on register response; DRF returning `403` instead of `401` on `LoginView` with empty `authentication_classes`)
-- [x] Mobile packages: `expo-secure-store`, `@expo/vector-icons`, `@tanstack/react-query`, `zustand`, `react-hook-form`, `@hookform/resolvers`, `zod` (ADR-010, ADR-011)
-- [x] Secure token persistence (`services/tokenStorage.ts`), single-flight Axios 401 refresh interceptor (`services/api.ts`), minimal Zustand auth store (`store/authStore.ts`), TanStack Query caching for `['me']`
-- [x] Reusable UI components (`AppButton`, `AppInput`, `ErrorBanner`, `ScreenHeader`) and Zod schemas (`features/auth/schemas.ts`)
-- [x] Auth & Profile screens (`(auth)/welcome`, `login`, `register`, `forgot-password`, `(app)/index`, `edit-profile`, `settings`) with route protection, pull-to-refresh, logout confirmation, and password-confirmed delete-account modal
-- [x] Updated `DECISIONS.md` (ADR-008 through ADR-011), `DATABASE_SCHEMA.md`, `API_SPECIFICATION.md`, and `CHANGELOG.md`
+  - `GET /api/v1/categories/`
+  - `GET / POST /api/v1/listings/` (multipart image upload or JSON)
+  - `GET /api/v1/listings/my/` (optional `?status=`)
+  - `GET / PATCH / DELETE /api/v1/listings/{id}/`
+  - `POST /api/v1/listings/{id}/images/`
+  - `DELETE /api/v1/listings/{id}/images/{image_id}/`
+- [x] Privacy: public responses never expose `latitude`, `longitude`, `owner.email`, or `images[].storage_id`
+- [x] Mobile: `expo-image-picker` (with config plugin), cross-platform `FormData` upload helper (native + web `Blob`), `ListingCard`, `ListingPhotoPicker`, 4 active bottom tabs (**Home**, **List Item**, **My Items**, **Profile** — ADR-013), listing detail screen (`listing/[id]`), and edit listing screen with photo add/delete (`listing/edit/[id]`)
+- [x] Updated `DATABASE_SCHEMA.md`, `API_SPECIFICATION.md`, `DECISIONS.md` (ADR-012, ADR-013), and `CHANGELOG.md`
 
 ## Verification & Test Results
 
 ### Passed
-- `manage.py migrate` — applied `0002_profile` cleanly to PostgreSQL
+- `manage.py migrate` — applied `categories.0001_initial`, `categories.0002_seed_categories`, `listings.0001_initial` cleanly on PostgreSQL
 - `manage.py check` — `System check identified no issues (0 silenced).`
-- `manage.py spectacular --validate --fail-on-warn` — exited 0 (no warnings)
-- Backend `pytest`: 19 passed + fixed `test_auth_login_is_rate_limited` passed (`1 passed in 3.07s`) — **20/20 backend tests passing**
-- `cd mobile && npm run typecheck` (`tsc --noEmit`) — exited 0
-- `cd mobile && EXPO_NO_TELEMETRY=1 npx expo export --platform android` — bundled 1,383 modules to Hermes bytecode (`4.1MB`) with zero errors
+- `manage.py spectacular --validate --fail-on-warn` — exited 0 (fixed OpenAPI schema annotations for `MyListingsView` and `ListingImagesUploadView`)
+- Full backend `pytest` suite — **27 passed in 35.98s**
+- `cd mobile && npm run typecheck` (`tsc --noEmit`) — exited 0 (after tightening TS 6 `tabBarIcon` color, `FlatList` optional components, and typed route `/(app)/(tabs)`)
+- `cd mobile && EXPO_NO_TELEMETRY=1 npx expo export --platform web` — exited 0
+- `cd mobile && EXPO_NO_TELEMETRY=1 npx expo export --platform android` — bundled 1,397 modules to Hermes bytecode (`4.2MB`), exited 0
 
-### Unverified (Manual Device Testing)
-- Interactive UI/UX walkthrough (signup → login → edit profile → app restart persistence → password reset from Django console → logout → delete account) on an Android phone via Expo Go / emulator.
-- Email verification sending via a real SMTP provider (deferred to before public launch; currently uses Django's `console.EmailBackend`).
+### Unverified (Manual Interactive Testing)
+- End-to-end manual walkthrough of creating a listing with multiple photos, viewing Home / My Items / Detail, pausing, editing photos, and removing a listing in browser and/or Expo Go on Android.
 
-## Known Issues / Notes
+## Next Development Tasks (Phase 4 — After Approval)
 
-- **`npm install --legacy-peer-deps`:** Needed temporarily on Expo SDK 58 because `@expo/router-server`'s optional `react-dom` peer resolves to `19.3.1` while the template pins `react@19.3.0` (documented in ADR-011).
-- **Throttle cache:** Uses Django's default `LocMemCache` in dev; switch to Redis when moving to multi-worker production hosting.
-- **npm audit:** Existing 13 advisories (2 moderate, 11 high) in Expo transitive dependencies; review before production release.
-
-## Next Development Tasks (Phase 3 — After Approval)
-
-- `categories` app: `Category` model, Django Admin management, seed initial 11 Kerala-friendly categories, `GET /api/v1/categories/`
-- `listings` app: `Listing` and `ListingImage` models, backend image validation (Pillow/type/size), CRUD endpoints (`POST/GET/PATCH/DELETE /api/v1/listings/`, `GET /api/v1/listings/my/`)
-- Mobile: `expo-image-picker`, create/edit listing screens, My Listings screen, and bottom tab navigation foundation
+- Discovery APIs: search (`title`/`description`), filters (`category`, `listing_type`, `condition`, approximate distance), sorting, and `GET /api/v1/listings/nearby/`
+- Mobile: **Explore** bottom tab, search bar, category chips, filter sheet, infinite pagination, and richer Home feed

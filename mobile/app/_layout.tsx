@@ -73,7 +73,7 @@ function AuthGate() {
     if (!isAuthenticated && !inAuthGroup) {
       router.replace('/(auth)/welcome');
     } else if (isAuthenticated && inAuthGroup) {
-      router.replace('/(app)');
+      router.replace('/(app)/(tabs)');
     }
   }, [isAuthenticated, isHydrated, router, segments]);
 

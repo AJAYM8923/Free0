@@ -4,8 +4,8 @@ All models use **PostgreSQL**, **UTC timezone-aware timestamps**, and **UUID pri
 
 ## Status Legend
 
-- **Phase 1–2 (Implemented):** `User`, `Profile`
-- **Future Phases (Planned Spec):** `Category`, `Listing`, `ListingImage`, `ExchangeRequest`, `WishList`, `Conversation`, `Message`, `Review`, `Notification`, `Report`, `BlockedUser`
+- **Phase 1–3 (Implemented):** `User`, `Profile`, `Category`, `Listing`, `ListingImage`
+- **Future Phases (Planned Spec):** `ExchangeRequest`, `WishList`, `Conversation`, `Message`, `Review`, `Notification`, `Report`, `BlockedUser`
 
 ---
 
@@ -43,18 +43,51 @@ Auto-provisioned for every `User` via `post_save` signal (`apps/users/signals.py
 | `longitude` | DecimalField (9,6) | Nullable, check `-180..180` (never exposed publicly) |
 | `created_at` / `updated_at` | DateTimeField | UTC timestamps |
 
+### `categories_category` (Phase 3 — Implemented)
+Admin-managed item category, seeded with 11 MVP categories via `categories.0002_seed_categories`.
+
+| Field | Type | Constraints / Notes |
+| --- | --- | --- |
+| `id` | UUID | PK, default `uuid.uuid4`, non-editable |
+| `name` | CharField (100) | Unique |
+| `slug` | SlugField (120) | Unique, indexed |
+| `icon` | CharField (50) | Ionicons name |
+| `sort_order` | PositiveSmallIntegerField | Display order |
+| `is_active` | BooleanField | Indexed, default `True` |
+| `created_at` / `updated_at` | DateTimeField | UTC timestamps |
+
+### `listings_listing` (Phase 3 — Implemented)
+| Field | Type | Constraints / Notes |
+| --- | --- | --- |
+| `id` | UUID | PK, default `uuid.uuid4`, non-editable |
+| `owner` | FK → `User` | `PROTECT`, `related_name="listings"` |
+| `category` | FK → `Category` | `PROTECT`, `related_name="listings"` |
+| `title` | CharField (120) | Indexed |
+| `description` | TextField (2000) | Required |
+| `condition` | CharField (20) | `BRAND_NEW\|LIKE_NEW\|GOOD\|FAIR\|POOR` |
+| `listing_type` | CharField (20) | `SWAP\|GIVEAWAY` (no rental in MVP) |
+| `status` | CharField (20) | `AVAILABLE\|RESERVED\|COMPLETED\|INACTIVE\|REMOVED`, default `AVAILABLE` |
+| `city` / `locality` | CharField (100) | Approximate public location |
+| `latitude` / `longitude` | DecimalField (9,6) | Nullable, range check constraints (never exposed publicly) |
+| `created_at` / `updated_at` | DateTimeField | UTC timestamps |
+
+*Indexes:* `(status, -created_at)`, `(category, status)`, `(listing_type, status)`, `(owner, status)`.
+
+### `listings_listing_image` (Phase 3 — Implemented)
+Stores image URLs and storage IDs only (no binary blobs in PostgreSQL).
+
+| Field | Type | Constraints / Notes |
+| --- | --- | --- |
+| `id` | UUID | PK, default `uuid.uuid4`, non-editable |
+| `listing` | FK → `Listing` | `CASCADE`, `related_name="images"` |
+| `image_url` | URLField (500) | Public URL |
+| `storage_id` | CharField (255) | Internal storage identifier (never exposed publicly) |
+| `display_order` | PositiveSmallIntegerField | Default `0` |
+| `created_at` | DateTimeField | UTC timestamp |
+
 ---
 
 ## Planned Models (Future Phases)
-
-### `Category` (Phase 3)
-`id (UUID)`, `name (unique)`, `slug (unique)`, `icon`, `is_active`, `created_at`, `updated_at`.
-
-### `Listing` (Phase 3)
-`id (UUID)`, `owner (FK -> User)`, `category (FK -> Category)`, `title`, `description`, `condition (BRAND_NEW|LIKE_NEW|GOOD|FAIR|POOR)`, `listing_type (SWAP|GIVEAWAY)`, `status (AVAILABLE|RESERVED|COMPLETED|INACTIVE|REMOVED)`, `city`, `locality`, `latitude`, `longitude`, `created_at`, `updated_at`.
-
-### `ListingImage` (Phase 3)
-`id (UUID)`, `listing (FK -> Listing)`, `image_url`, `storage_id`, `display_order`, `created_at`.
 
 ### `ExchangeRequest` (Phase 5)
 `id (UUID)`, `sender (FK -> User)`, `receiver (FK -> User)`, `offered_item (FK -> Listing, nullable for GIVEAWAY)`, `requested_item (FK -> Listing)`, `request_type (SWAP|GIVEAWAY)`, `status (PENDING|ACCEPTED|REJECTED|CANCELLED|AWAITING_CONFIRMATION|COMPLETED|DISPUTED)`, `message`, `sender_confirmed_at`, `receiver_confirmed_at`, `accepted_at`, `completed_at`, `created_at`, `updated_at`.

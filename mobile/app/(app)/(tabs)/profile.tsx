@@ -12,13 +12,13 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { AppButton } from '../../components/ui/AppButton';
-import { ErrorBanner } from '../../components/ui/ErrorBanner';
-import { colors, radius, spacing, typography } from '../../constants/theme';
-import { fetchMe } from '../../services/auth';
-import { getApiErrorMessage } from '../../services/errors';
+import { AppButton } from '../../../components/ui/AppButton';
+import { ErrorBanner } from '../../../components/ui/ErrorBanner';
+import { colors, radius, spacing, typography } from '../../../constants/theme';
+import { fetchMe } from '../../../services/auth';
+import { getApiErrorMessage } from '../../../services/errors';
 
-export default function HomeScreen() {
+export default function ProfileTabScreen() {
   const router = useRouter();
   const {
     data: me,
@@ -48,7 +48,19 @@ export default function HomeScreen() {
   const locationLabel = [me?.locality, me?.city].filter(Boolean).join(', ');
 
   return (
-    <SafeAreaView style={styles.safeArea}>
+    <SafeAreaView style={styles.safeArea} edges={['top']}>
+      <View style={styles.header}>
+        <Text style={styles.headerTitle}>Profile</Text>
+        <Pressable
+          onPress={() => router.push('/(app)/settings')}
+          accessibilityRole="button"
+          accessibilityLabel="Open settings"
+          style={styles.iconButton}
+        >
+          <Ionicons name="settings-outline" size={20} color={colors.secondary} />
+        </Pressable>
+      </View>
+
       <ScrollView
         contentContainerStyle={styles.container}
         refreshControl={
@@ -59,21 +71,6 @@ export default function HomeScreen() {
           />
         }
       >
-        <View style={styles.header}>
-          <View>
-            <Text style={styles.greeting}>Free0</Text>
-            <Text style={styles.tagline}>Give. Get. Reuse.</Text>
-          </View>
-          <Pressable
-            onPress={() => router.push('/(app)/settings')}
-            accessibilityRole="button"
-            accessibilityLabel="Open settings"
-            style={styles.iconButton}
-          >
-            <Ionicons name="settings-outline" size={22} color={colors.secondary} />
-          </Pressable>
-        </View>
-
         {isError && (
           <ErrorBanner message={getApiErrorMessage(error, 'Could not load your profile.')} />
         )}
@@ -137,19 +134,6 @@ export default function HomeScreen() {
             />
           </View>
         )}
-
-        <View style={styles.nextCard}>
-          <View style={styles.nextIconWrap}>
-            <Ionicons name="leaf-outline" size={20} color={colors.primaryDark} />
-          </View>
-          <View style={styles.nextCopy}>
-            <Text style={styles.nextTitle}>You are signed in</Text>
-            <Text style={styles.nextBody}>
-              Phase 2 authentication and profiles are live. Item listings, categories,
-              and photo uploads arrive in Phase 3.
-            </Text>
-          </View>
-        </View>
       </ScrollView>
     </SafeAreaView>
   );
@@ -166,33 +150,34 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     backgroundColor: colors.background,
   },
-  container: {
-    padding: spacing.xl,
-    gap: spacing.xl,
-  },
   header: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
+    paddingHorizontal: spacing.xl,
+    paddingVertical: spacing.sm,
+    borderBottomWidth: 1,
+    borderBottomColor: colors.border,
+    backgroundColor: colors.surface,
   },
-  greeting: {
+  headerTitle: {
     ...typography.title,
+    fontSize: 20,
     color: colors.secondary,
-  },
-  tagline: {
-    ...typography.caption,
-    color: colors.primary,
-    fontWeight: '600',
   },
   iconButton: {
     width: 44,
     height: 44,
     borderRadius: radius.pill,
-    backgroundColor: colors.surface,
+    backgroundColor: colors.background,
     borderWidth: 1,
     borderColor: colors.border,
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  container: {
+    padding: spacing.xl,
+    gap: spacing.xl,
   },
   profileCard: {
     backgroundColor: colors.surface,
@@ -275,36 +260,6 @@ const styles = StyleSheet.create({
   statLabel: {
     ...typography.caption,
     fontSize: 12,
-    color: colors.textSecondary,
-  },
-  nextCard: {
-    flexDirection: 'row',
-    gap: spacing.md,
-    backgroundColor: colors.surfaceMuted,
-    borderWidth: 1,
-    borderColor: colors.border,
-    borderRadius: radius.lg,
-    padding: spacing.lg,
-  },
-  nextIconWrap: {
-    width: 36,
-    height: 36,
-    borderRadius: radius.pill,
-    backgroundColor: colors.primarySoft,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  nextCopy: {
-    flex: 1,
-    gap: 4,
-  },
-  nextTitle: {
-    ...typography.subtitle,
-    fontSize: 15,
-    color: colors.secondary,
-  },
-  nextBody: {
-    ...typography.caption,
     color: colors.textSecondary,
   },
 });
