@@ -2,7 +2,7 @@
 
 ## Current Phase
 
-**Phase 4 — Item Discovery** (implemented and verified; interactive UI test pending manual run)
+**Phase 5 — Exchange Engine** (implemented and verified; interactive two-user UI test pending manual run)
 
 ## Completed Phases
 
@@ -19,37 +19,38 @@
 ### Phase 3 — Categories & Item Listings ✅
 - `apps.categories` app with 11 seeded MVP categories and `GET /api/v1/categories/`
 - `apps.listings` app (`Listing`, `ListingImage`), Pillow image validation & storage adapter, ownership permissions, soft removal, CRUD + image endpoints
-- Mobile `expo-image-picker`, cross-platform `FormData` upload, bottom tabs foundation, listing detail & edit screens
+- Mobile `expo-image-picker`, cross-platform `FormData` upload, bottom tabs, listing detail & edit screens
 
 ### Phase 4 — Item Discovery ✅
-- [x] Bounded pagination (`common/pagination.py`, `page_size=20`, `max_page_size=50`)
-- [x] `ListingFilter` (`category`, `category_slug`, `listing_type`, `condition`, `city`) + DRF `SearchFilter` (`title`, `description`, `city`, `locality`) + `OrderingFilter` (`created_at`, `title`)
-- [x] PostgreSQL bounding-box + clamped Haversine ORM expression (`apps/listings/geo.py`, pure Django ORM without PostGIS — ADR-014) with `Cast(..., FloatField())` for Decimal coordinates
-- [x] `GET /api/v1/listings/nearby/` (`lat`, `lon`, `radius_km` `0.5..500`, default `25`) returning rounded `distance_km` sorted nearest-first while keeping exact coordinates/emails hidden
-- [x] Backend tests (`backend/tests/test_discovery.py`) covering search, filters, sorting, pagination, nearby ordering, combined filters, privacy, and invalid parameters
-- [x] Mobile `expo-location` (config plugin in `app.json`) + `services/location.ts` rounding device coordinates to 2 decimal places (~1.1 km grid)
-- [x] **Explore** bottom tab (`(tabs)/explore.tsx`): debounced search, **Nearby** toggle, quick type pills, Filters modal sheet (category, condition, city, radius, sort), infinite pagination (`useInfiniteQuery`)
-- [x] Upgraded **Home** tab (`(tabs)/index.tsx`): city/locality pill, search bar shortcut, horizontal category rail, Swap/Giveaway chips, infinite scroll
-- [x] Optional "Attach approximate area" toggle on **List Item** (`(tabs)/create.tsx`) and rounded distance badge on `ListingCard`
-- [x] Updated `API_SPECIFICATION.md`, `DECISIONS.md` (ADR-014), and `CHANGELOG.md`
+- Bounded pagination (`common/pagination.py`), `ListingFilter`, search/ordering, PostgreSQL bounding-box + clamped Haversine `GET /api/v1/listings/nearby/`
+- Mobile `expo-location` (~1.1 km rounded grid), **Explore** tab, filters modal, upgraded **Home** feed, rounded distance badges
+
+### Phase 5 — Exchange Engine ✅
+- [x] `apps.exchanges` app: `ExchangeRequest` model with `on_delete=PROTECT` FKs, check constraints (`exchange_no_self_request`, `exchange_offered_matches_type`, `exchange_no_same_item_swap`), partial unique constraint (`exchange_unique_active_request`), Django Admin, migration `0001_initial` applied to PostgreSQL
+- [x] Deadlock-free atomic service layer (`apps/exchanges/services.py`): deterministic `Listing (ascending UUID) → ExchangeRequest` lock order using `select_for_update(of=("self",))` (ADR-015)
+- [x] Full business rules: server-derived `request_type`, ownership validation, auto-rejecting conflicting pending requests on accept, cancellation releasing reserved items back to `AVAILABLE`, idempotent dual-confirmation completion, and dispute blocking
+- [x] Endpoints: `POST/GET /api/v1/exchanges/`, `/sent/`, `/received/`, `/{id}/`, `/{id}/accept/`, `/reject/`, `/cancel/`, `/complete/`, `/dispute/`
+- [x] Live `completed_exchanges_count` wired into `MeSerializer` and `PublicUserSerializer`
+- [x] Backend tests (`backend/tests/test_exchanges.py`) including a multi-threaded PostgreSQL concurrency test that caught and verified fixing a lock-order inversion deadlock
+- [x] Mobile: `services/exchanges.ts`, `ExchangeStatusBadge`, `exchange/index.tsx`, `exchange/request/[listingId].tsx`, `exchange/[id].tsx`, real **Request Swap / Giveaway** CTA on `listing/[id].tsx`, and **Exchange Requests** shortcuts on **My Items** and **Profile**
+- [x] Updated `DATABASE_SCHEMA.md`, `API_SPECIFICATION.md`, `DECISIONS.md` (ADR-015), and `CHANGELOG.md`
 
 ## Verification & Test Results
 
 ### Passed
+- `manage.py migrate` — applied `exchanges.0001_initial` cleanly on PostgreSQL
 - `manage.py check` — `System check identified no issues (0 silenced).`
-- `manage.py spectacular --validate --fail-on-warn` — exited 0 (no warnings)
-- Full backend `pytest` suite — **31 passed in 45.07s**
+- `manage.py spectacular --validate --fail-on-warn` — exited 0 (added `ENUM_NAME_OVERRIDES` for `ListingTypeEnum`)
+- Full backend `pytest` suite — **35 passed in 70.52s** (including multi-threaded PostgreSQL concurrency test)
 - `cd mobile && npm run typecheck` (`tsc --noEmit`) — exited 0
 - `cd mobile && EXPO_NO_TELEMETRY=1 npx expo export --platform web` — exited 0
-- `cd mobile && EXPO_NO_TELEMETRY=1 npx expo export --platform android` — bundled 1,406 modules to Hermes bytecode (`4.3MB`), exited 0
+- `cd mobile && EXPO_NO_TELEMETRY=1 npx expo export --platform android` — bundled 1,411 modules to Hermes bytecode (`4.3MB`), exited 0
 
 ### Unverified (Manual Interactive Testing)
-- Manual browser / Android Expo Go walkthrough of search, filters, category rail shortcuts, infinite scroll, and **Nearby** geolocation permissions.
+- Two-account browser/Android walkthrough: send swap & giveaway requests → accept/reject → cancel/release → dual completion confirmation → dispute modal.
 
-## Next Development Tasks (Phase 5 — After Approval)
+## Next Development Tasks (Phase 6 — After Approval)
 
-- `exchanges` app: `ExchangeRequest` model with DB constraints preventing self-requests and enforcing `offered_item` iff `SWAP`, partial unique indexes preventing duplicate active requests
-- Atomic service layer using `transaction.atomic()` and `select_for_update()` for reservation, rejection of conflicting pending requests, cancellation release, dual completion confirmation, and dispute status
-- Endpoints: `POST/GET /api/v1/exchanges/`, `/sent/`, `/received/`, `/{id}/`, `/{id}/accept/`, `/reject/`, `/cancel/`, `/complete/`
-- PostgreSQL concurrency tests verifying two simultaneous accepts cannot double-reserve an item
-- Mobile: Send Swap/Giveaway Request screen, Exchanges tab/screens (Sent / Received / Detail with Accept/Reject/Cancel/Confirm Complete)
+- `chats` app: `Conversation` (OneToOne `ExchangeRequest`) and `Message` models, participant-only permissions, read status & unread counts, REST polling endpoints
+- `notifications` app: DB-backed in-app `Notification` model wired into exchange transitions and new messages, mark-read endpoint
+- Mobile: **Chats** bottom tab, conversation list, chat thread screen (polling), and in-app Notifications screen

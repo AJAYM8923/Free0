@@ -2,6 +2,15 @@
 
 All notable changes to Free0 will be documented in this file.
 
+## [Unreleased] — Phase 5: Exchange Engine
+
+### Added
+- `apps.exchanges` app with `ExchangeRequest` model, DB check constraints, partial unique index preventing duplicate active requests, Django Admin, and migration `0001_initial`.
+- Deadlock-free atomic service layer (`apps/exchanges/services.py`) locking `Listing` rows ascending by UUID before `ExchangeRequest`, auto-rejecting conflicting pending requests, releasing items on cancellation, idempotent dual-confirmation completion, and dispute blocking.
+- Real `completed_exchanges_count` wired into `MeSerializer` and `PublicUserSerializer`.
+- Exchange workflow, validation, authorization, and real multi-threaded PostgreSQL concurrency tests (`backend/tests/test_exchanges.py`).
+- Mobile exchange screens (`exchange/index.tsx`, `exchange/request/[listingId].tsx`, `exchange/[id].tsx`), `ExchangeStatusBadge`, real **Request Swap / Giveaway** CTAs on listing details, and **Exchange Requests** shortcuts on **My Items** and **Profile**.
+
 ## [Unreleased] — Phase 4: Item Discovery
 
 ### Added

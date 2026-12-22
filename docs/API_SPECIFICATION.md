@@ -78,14 +78,29 @@ Public responses exclude `latitude`, `longitude`, `owner.email`, and `images[].s
 - `POST /api/v1/listings/{id}/images/` *(Auth, Owner)* — Upload additional photo(s) up to 6 total.
 - `DELETE /api/v1/listings/{id}/images/{image_id}/` *(Auth, Owner)* — Delete a single listing photo.
 
+### Exchanges (`/api/v1/exchanges/`)
+All endpoints require authentication; detail & transition endpoints enforce participant/role permissions and return `409 Conflict` on state conflicts.
+
+- `POST /api/v1/exchanges/` — Create a swap or giveaway request (`requested_item`, optional `offered_item`, optional `message`).
+- `GET /api/v1/exchanges/` — Caller's sent and received exchanges (optional `?status=`).
+- `GET /api/v1/exchanges/sent/` — Caller's sent requests.
+- `GET /api/v1/exchanges/received/` — Caller's received requests.
+- `GET /api/v1/exchanges/{id}/` — Exchange detail (participants only).
+- `POST /api/v1/exchanges/{id}/accept/` — Recipient accepts; atomically reserves item(s) and rejects conflicting pending requests.
+- `POST /api/v1/exchanges/{id}/reject/` — Recipient rejects a pending request.
+- `POST /api/v1/exchanges/{id}/cancel/` — Sender cancels `PENDING`; either participant cancels `ACCEPTED`/`AWAITING_CONFIRMATION` (releases reserved items back to `AVAILABLE`).
+- `POST /api/v1/exchanges/{id}/complete/` — Idempotent confirmation; transitions to `COMPLETED` and completes items only after **both** participants confirm.
+- `POST /api/v1/exchanges/{id}/dispute/` — Flags `ACCEPTED`/`AWAITING_CONFIRMATION` as `DISPUTED` (blocks automatic completion).
+
 ---
 
 ## Planned Endpoints (Future Phases)
 
-### Exchanges (Phase 5)
-- `POST /api/v1/exchanges/`
-- `GET /api/v1/exchanges/`, `/sent/`, `/received/`, `/{id}/`
-- `POST /api/v1/exchanges/{id}/{accept,reject,cancel,complete}/`
+### Messaging & Notifications (Phase 6)
+- `GET /api/v1/conversations/`
+- `GET / POST /api/v1/conversations/{id}/messages/`
+- `GET /api/v1/notifications/`
+- `POST /api/v1/notifications/{id}/read/`
 
 ### Users (Phase 8)
 - `POST /api/v1/users/{id}/block/`

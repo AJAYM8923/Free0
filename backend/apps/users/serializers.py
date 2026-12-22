@@ -65,8 +65,13 @@ class MeSerializer(serializers.ModelSerializer):
         return None
 
     def get_completed_exchanges_count(self, obj: User) -> int:
-        # Populated once Exchanges are implemented in Phase 5.
-        return 0
+        from django.db.models import Q
+
+        from apps.exchanges.models import ExchangeRequest, ExchangeStatus
+
+        return ExchangeRequest.objects.filter(
+            status=ExchangeStatus.COMPLETED,
+        ).filter(Q(sender=obj) | Q(receiver=obj)).count()
 
 
 class UpdateMeSerializer(serializers.ModelSerializer):
@@ -141,7 +146,13 @@ class PublicUserSerializer(serializers.ModelSerializer):
         return None
 
     def get_completed_exchanges_count(self, obj: User) -> int:
-        return 0
+        from django.db.models import Q
+
+        from apps.exchanges.models import ExchangeRequest, ExchangeStatus
+
+        return ExchangeRequest.objects.filter(
+            status=ExchangeStatus.COMPLETED,
+        ).filter(Q(sender=obj) | Q(receiver=obj)).count()
 
 
 class AuthResponseSerializer(serializers.Serializer):

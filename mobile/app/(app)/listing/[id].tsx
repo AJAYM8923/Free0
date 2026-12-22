@@ -205,11 +205,20 @@ export default function ListingDetailScreen() {
                   onPress={() => setConfirmRemoveOpen(true)}
                 />
               </View>
+            ) : !isOwner && listing.status === 'AVAILABLE' ? (
+              <AppButton
+                label={
+                  listing.listing_type === 'GIVEAWAY'
+                    ? 'Request Giveaway'
+                    : 'Request Swap'
+                }
+                onPress={() => router.push(`/(app)/exchange/request/${listing.id}`)}
+              />
             ) : !isOwner ? (
               <View style={styles.exchangeNote}>
-                <Ionicons name="swap-horizontal-outline" size={18} color={colors.primaryDark} />
+                <Ionicons name="information-circle-outline" size={18} color={colors.primaryDark} />
                 <Text style={styles.exchangeNoteText}>
-                  Swap and giveaway requests launch in Phase 5.
+                  This item is currently {formatListingStatus(listing.status).toLowerCase()}.
                 </Text>
               </View>
             ) : null}

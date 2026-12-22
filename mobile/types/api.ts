@@ -118,3 +118,36 @@ export interface PickedImageAsset {
   fileName: string;
   mimeType: string;
 }
+
+export type ExchangeStatus =
+  | 'PENDING'
+  | 'ACCEPTED'
+  | 'REJECTED'
+  | 'CANCELLED'
+  | 'AWAITING_CONFIRMATION'
+  | 'COMPLETED'
+  | 'DISPUTED';
+
+export interface ExchangeRequest {
+  id: string;
+  sender: ListingOwner;
+  receiver: ListingOwner;
+  requested_item: Listing;
+  offered_item: Listing | null;
+  request_type: ListingType;
+  status: ExchangeStatus;
+  message: string;
+  dispute_reason: string;
+  sender_confirmed_at: string | null;
+  receiver_confirmed_at: string | null;
+  accepted_at: string | null;
+  completed_at: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface CreateExchangePayload {
+  requested_item: string;
+  offered_item?: string | null;
+  message?: string;
+}

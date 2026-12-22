@@ -43,6 +43,7 @@ LOCAL_APPS = [
     "apps.users",
     "apps.categories",
     "apps.listings",
+    "apps.exchanges",
     "common",
 ]
 
@@ -156,6 +157,9 @@ SPECTACULAR_SETTINGS = {
     "DESCRIPTION": "Community-based item exchange and reuse marketplace API (Give. Get. Reuse.).",
     "VERSION": "1.0.0",
     "SERVE_INCLUDE_SCHEMA": False,
+    "ENUM_NAME_OVERRIDES": {
+        "ListingTypeEnum": "apps.listings.models.ListingType",
+    },
 }
 
 LOGGING = {

@@ -4,8 +4,8 @@ All models use **PostgreSQL**, **UTC timezone-aware timestamps**, and **UUID pri
 
 ## Status Legend
 
-- **Phase 1–3 (Implemented):** `User`, `Profile`, `Category`, `Listing`, `ListingImage`
-- **Future Phases (Planned Spec):** `ExchangeRequest`, `WishList`, `Conversation`, `Message`, `Review`, `Notification`, `Report`, `BlockedUser`
+- **Phase 1–5 (Implemented):** `User`, `Profile`, `Category`, `Listing`, `ListingImage`, `ExchangeRequest`
+- **Future Phases (Planned Spec):** `WishList`, `Conversation`, `Message`, `Review`, `Notification`, `Report`, `BlockedUser`
 
 ---
 
@@ -85,14 +85,24 @@ Stores image URLs and storage IDs only (no binary blobs in PostgreSQL).
 | `display_order` | PositiveSmallIntegerField | Default `0` |
 | `created_at` | DateTimeField | UTC timestamp |
 
+### `exchanges_exchange_request` (Phase 5 — Implemented)
+| Field | Type | Constraints / Notes |
+| --- | --- | --- |
+| `id` | UUID | PK, default `uuid.uuid4`, non-editable |
+| `sender` / `receiver` | FK → `User` | `PROTECT`, check `sender != receiver` |
+| `requested_item` | FK → `Listing` | `PROTECT` |
+| `offered_item` | FK → `Listing` | `PROTECT`, nullable for `GIVEAWAY`; check matches `request_type` and `!= requested_item` |
+| `request_type` | CharField (20) | `SWAP\|GIVEAWAY` (derived server-side from `requested_item`) |
+| `status` | CharField (30) | `PENDING\|ACCEPTED\|REJECTED\|CANCELLED\|AWAITING_CONFIRMATION\|COMPLETED\|DISPUTED` |
+| `message` / `dispute_reason` | TextField (1000) | Optional |
+| `sender_confirmed_at`, `receiver_confirmed_at`, `accepted_at`, `completed_at` | DateTimeField | Nullable UTC timestamps |
+| `created_at` / `updated_at` | DateTimeField | UTC timestamps |
+
+*Partial unique index:* `(sender, requested_item)` where `status IN ('PENDING', 'ACCEPTED', 'AWAITING_CONFIRMATION')`.
+
 ---
 
 ## Planned Models (Future Phases)
-
-### `ExchangeRequest` (Phase 5)
-`id (UUID)`, `sender (FK -> User)`, `receiver (FK -> User)`, `offered_item (FK -> Listing, nullable for GIVEAWAY)`, `requested_item (FK -> Listing)`, `request_type (SWAP|GIVEAWAY)`, `status (PENDING|ACCEPTED|REJECTED|CANCELLED|AWAITING_CONFIRMATION|COMPLETED|DISPUTED)`, `message`, `sender_confirmed_at`, `receiver_confirmed_at`, `accepted_at`, `completed_at`, `created_at`, `updated_at`.
-
-*Constraints:* Check constraints preventing self-requests, enforcing `offered_item` presence iff `request_type == SWAP`, partial unique indexes to prevent duplicate active requests. Preserve history on listing removal (use `PROTECT` or soft-removal status rather than cascading delete).
 
 ### `Conversation` & `Message` (Phase 6)
 - `Conversation`: `id (UUID)`, `exchange_request (OneToOne -> ExchangeRequest)`, `created_at`, `updated_at`.

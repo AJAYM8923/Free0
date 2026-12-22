@@ -86,3 +86,9 @@
 - **Status:** Accepted
 - **Decision:** Implement nearby discovery using a bounding-box pre-filter and clamped Haversine ORM expression (`apps/listings/geo.py`) rather than PostGIS in MVP. On mobile, round captured coordinates to 2 decimal places (~1.1 km grid) before uploading (`services/location.ts`), and round returned `distance_km` to 1 decimal place.
 - **Reason:** Keeps MVP infrastructure zero-cost and PostGIS-free while preventing triangulation of exact residential addresses. Upgrade to PostGIS only when spatial query scale justifies it.
+
+## ADR-015: Deterministic `Listing → ExchangeRequest` Lock Ordering
+- **Date:** 2026-12-22
+- **Status:** Accepted
+- **Decision:** Inside every atomic exchange transition that touches listings (`create`, `accept`, `cancel`, `complete`), acquire `select_for_update(of=("self",))` locks on involved `Listing` rows **first in ascending UUID order**, and only **then** lock the `ExchangeRequest` row.
+- **Reason:** Our multi-threaded PostgreSQL test (`test_concurrent_accept_allows_only_one_reservation`) proved that locking `ExchangeRequest` before `Listing` deadlocks when two competing accepts try to reserve the same listing and auto-reject each other. Reversing to `Listing → ExchangeRequest` mathematically eliminates that deadlock.

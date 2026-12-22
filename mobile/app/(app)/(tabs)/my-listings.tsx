@@ -51,13 +51,18 @@ export default function MyListingsScreen() {
             />
           }
           ListHeaderComponent={
-            isError ? (
-              <View style={{ marginBottom: spacing.md }}>
+            <View style={{ gap: spacing.md, marginBottom: spacing.md }}>
+              {isError && (
                 <ErrorBanner
                   message={getApiErrorMessage(error, 'Could not load your listings.')}
                 />
-              </View>
-            ) : undefined
+              )}
+              <AppButton
+                label="View Exchange Requests"
+                variant="secondary"
+                onPress={() => router.push('/(app)/exchange')}
+              />
+            </View>
           }
           renderItem={({ item }) => (
             <ListingCard

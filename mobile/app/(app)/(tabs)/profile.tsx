@@ -132,6 +132,10 @@ export default function ProfileTabScreen() {
               variant="secondary"
               onPress={() => router.push('/(app)/edit-profile')}
             />
+            <AppButton
+              label="Exchange Requests"
+              onPress={() => router.push('/(app)/exchange')}
+            />
           </View>
         )}
       </ScrollView>
