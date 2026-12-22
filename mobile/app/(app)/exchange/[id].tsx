@@ -206,6 +206,13 @@ export default function ExchangeDetailScreen() {
         )}
 
         <View style={styles.actions}>
+          {exchange.conversation_id && (
+            <AppButton
+              label="Open Chat"
+              onPress={() => router.push(`/(app)/chat/${exchange.conversation_id}`)}
+            />
+          )}
+
           {exchange.status === 'PENDING' && isReceiver && (
             <>
               <AppButton

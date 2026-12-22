@@ -2,6 +2,15 @@
 
 All notable changes to Free0 will be documented in this file.
 
+## [Unreleased] — Phase 6: Communication (Messaging & In-App Notifications)
+
+### Added
+- `apps.chats` (`Conversation`, `Message`) with participant-only permissions, read-receipt tracking, single-query annotated unread counts & last-message preview, and REST endpoints under `/api/v1/conversations/`.
+- `apps.notifications` (`Notification`) wired into all exchange status transitions and new messages, with list, unread-count, mark-read, and mark-all-read endpoints under `/api/v1/notifications/`.
+- Exchange accept now auto-creates the exchange's `Conversation` and exposes `conversation_id` on `ExchangeReadSerializer`.
+- Mobile updated to the exact 5-tab Free0 bottom bar (**Home**, **Explore**, **List Item**, **Chats**, **Profile**), with **My Listings** moved cleanly under **Profile**.
+- Added chat thread screen (`chat/[id].tsx`, 5s polling + read ticks), notifications screen (`notifications.tsx`), unread bell badge on **Home**, and **Open Chat** CTA on Exchange Details.
+
 ## [Unreleased] — Phase 5: Exchange Engine
 
 ### Added

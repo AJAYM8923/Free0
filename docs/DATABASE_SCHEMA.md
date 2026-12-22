@@ -4,8 +4,8 @@ All models use **PostgreSQL**, **UTC timezone-aware timestamps**, and **UUID pri
 
 ## Status Legend
 
-- **Phase 1–5 (Implemented):** `User`, `Profile`, `Category`, `Listing`, `ListingImage`, `ExchangeRequest`
-- **Future Phases (Planned Spec):** `WishList`, `Conversation`, `Message`, `Review`, `Notification`, `Report`, `BlockedUser`
+- **Phase 1–6 (Implemented):** `User`, `Profile`, `Category`, `Listing`, `ListingImage`, `ExchangeRequest`, `Conversation`, `Message`, `Notification`
+- **Future Phases (Planned Spec):** `WishList`, `Review`, `Report`, `BlockedUser`
 
 ---
 
@@ -100,16 +100,16 @@ Stores image URLs and storage IDs only (no binary blobs in PostgreSQL).
 
 *Partial unique index:* `(sender, requested_item)` where `status IN ('PENDING', 'ACCEPTED', 'AWAITING_CONFIRMATION')`.
 
+### `chats_conversation` & `chats_message` (Phase 6 — Implemented)
+- `Conversation`: `id (UUID)`, `exchange_request (OneToOne -> ExchangeRequest, CASCADE)`, `created_at`, `updated_at`.
+- `Message`: `id (UUID)`, `conversation (FK -> Conversation, CASCADE)`, `sender (FK -> User, PROTECT)`, `content (2000)`, `read_at (nullable UTC)`, `created_at`. Indexed on `(conversation, created_at)` and `(conversation, read_at)`.
+
+### `notifications_notification` (Phase 6 — Implemented)
+`id (UUID)`, `user (FK -> User, CASCADE)`, `notification_type`, `title (120)`, `message (500)`, `related_resource_id (UUID, nullable, indexed)`, `is_read (indexed)`, `created_at`. Indexed on `(user, is_read, -created_at)`.
+
 ---
 
 ## Planned Models (Future Phases)
-
-### `Conversation` & `Message` (Phase 6)
-- `Conversation`: `id (UUID)`, `exchange_request (OneToOne -> ExchangeRequest)`, `created_at`, `updated_at`.
-- `Message`: `id (UUID)`, `conversation (FK -> Conversation)`, `sender (FK -> User)`, `content`, `read_at`, `created_at`.
-
-### `Notification` (Phase 6)
-`id (UUID)`, `user (FK -> User)`, `notification_type`, `title`, `message`, `related_resource_id (UUID, nullable)`, `is_read`, `created_at`.
 
 ### `WishList` (Phase 7)
 `id (UUID)`, `user (FK -> User)`, `title`, `description`, `category (FK -> Category)`, `is_active`, `created_at`, `updated_at`.

@@ -92,3 +92,9 @@
 - **Status:** Accepted
 - **Decision:** Inside every atomic exchange transition that touches listings (`create`, `accept`, `cancel`, `complete`), acquire `select_for_update(of=("self",))` locks on involved `Listing` rows **first in ascending UUID order**, and only **then** lock the `ExchangeRequest` row.
 - **Reason:** Our multi-threaded PostgreSQL test (`test_concurrent_accept_allows_only_one_reservation`) proved that locking `ExchangeRequest` before `Listing` deadlocks when two competing accepts try to reserve the same listing and auto-reject each other. Reversing to `Listing → ExchangeRequest` mathematically eliminates that deadlock.
+
+## ADR-016: Exchange-Scoped REST Polling for Messaging & Notifications
+- **Date:** 2026-12-22
+- **Status:** Accepted
+- **Decision:** Auto-create a `Conversation` when an `ExchangeRequest` transitions to `ACCEPTED`, and poll via REST (`Chats` every 15s, active thread every 5s, unread bell every 30s) with DB-backed in-app notifications.
+- **Reason:** Keeps MVP infrastructure zero-cost without Redis/Channels/ASGI while delivering clean read receipts, unread badges, and zero-N+1 queries. WebSockets and push notifications (FCM) can be layered later.

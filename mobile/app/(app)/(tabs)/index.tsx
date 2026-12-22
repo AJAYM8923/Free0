@@ -21,6 +21,7 @@ import { colors, radius, spacing, typography } from '../../../constants/theme';
 import { fetchMe } from '../../../services/auth';
 import { getApiErrorMessage } from '../../../services/errors';
 import { fetchCategories, fetchListings } from '../../../services/listings';
+import { fetchUnreadNotificationCount } from '../../../services/notifications';
 import { ListingType } from '../../../types/api';
 
 function extractNextPage(nextUrl: string | null, currentPage: number): number | undefined {
@@ -39,6 +40,12 @@ export default function HomeTabScreen() {
   const { data: categories = [] } = useQuery({
     queryKey: ['categories'],
     queryFn: fetchCategories,
+  });
+
+  const { data: unreadCount = 0 } = useQuery({
+    queryKey: ['notifications', 'unread-count'],
+    queryFn: fetchUnreadNotificationCount,
+    refetchInterval: 30_000,
   });
 
   const {
@@ -73,14 +80,31 @@ export default function HomeTabScreen() {
           <Text style={styles.brand}>Free0</Text>
           <Text style={styles.tagline}>Give. Get. Reuse.</Text>
         </View>
-        {me?.city ? (
-          <View style={styles.cityPill}>
-            <Ionicons name="location-outline" size={13} color={colors.primaryDark} />
-            <Text style={styles.cityPillText} numberOfLines={1}>
-              {me.locality || me.city}
-            </Text>
-          </View>
-        ) : null}
+        <View style={styles.headerRight}>
+          {me?.city ? (
+            <View style={styles.cityPill}>
+              <Ionicons name="location-outline" size={13} color={colors.primaryDark} />
+              <Text style={styles.cityPillText} numberOfLines={1}>
+                {me.locality || me.city}
+              </Text>
+            </View>
+          ) : null}
+          <Pressable
+            onPress={() => router.push('/(app)/notifications')}
+            accessibilityRole="button"
+            accessibilityLabel="Open notifications"
+            style={styles.bellButton}
+          >
+            <Ionicons name="notifications-outline" size={20} color={colors.secondary} />
+            {unreadCount > 0 && (
+              <View style={styles.bellBadge}>
+                <Text style={styles.bellBadgeText}>
+                  {unreadCount > 9 ? '9+' : unreadCount}
+                </Text>
+              </View>
+            )}
+          </Pressable>
+        </View>
       </View>
 
       {isLoading ? (
@@ -243,6 +267,39 @@ const styles = StyleSheet.create({
     ...typography.caption,
     color: colors.primary,
     fontWeight: '600',
+  },
+  headerRight: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+  },
+  bellButton: {
+    width: 40,
+    height: 40,
+    borderRadius: radius.pill,
+    borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: colors.background,
+    alignItems: 'center',
+    justifyContent: 'center',
+    position: 'relative',
+  },
+  bellBadge: {
+    position: 'absolute',
+    top: -3,
+    right: -3,
+    minWidth: 17,
+    height: 17,
+    borderRadius: radius.pill,
+    backgroundColor: colors.error,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 3,
+  },
+  bellBadgeText: {
+    color: colors.white,
+    fontSize: 9,
+    fontWeight: '700',
   },
   cityPill: {
     flexDirection: 'row',

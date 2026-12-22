@@ -44,6 +44,8 @@ LOCAL_APPS = [
     "apps.categories",
     "apps.listings",
     "apps.exchanges",
+    "apps.chats",
+    "apps.notifications",
     "common",
 ]
 

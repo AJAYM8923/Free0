@@ -13,6 +13,7 @@ class ExchangeReadSerializer(serializers.ModelSerializer):
     receiver = ListingOwnerSerializer(read_only=True)
     requested_item = ListingReadSerializer(read_only=True)
     offered_item = ListingReadSerializer(read_only=True, allow_null=True)
+    conversation_id = serializers.SerializerMethodField()
 
     class Meta:
         model = ExchangeRequest
@@ -26,6 +27,7 @@ class ExchangeReadSerializer(serializers.ModelSerializer):
             "status",
             "message",
             "dispute_reason",
+            "conversation_id",
             "sender_confirmed_at",
             "receiver_confirmed_at",
             "accepted_at",
@@ -34,6 +36,10 @@ class ExchangeReadSerializer(serializers.ModelSerializer):
             "updated_at",
         )
         read_only_fields = fields
+
+    def get_conversation_id(self, obj: ExchangeRequest) -> str | None:
+        conversation = getattr(obj, "conversation", None)
+        return str(conversation.id) if conversation is not None else None
 
 
 class ExchangeCreateSerializer(serializers.Serializer):

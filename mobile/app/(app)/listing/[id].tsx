@@ -62,7 +62,7 @@ export default function ListingDetailScreen() {
     onSuccess: () => {
       setConfirmRemoveOpen(false);
       void queryClient.invalidateQueries({ queryKey: ['listings'] });
-      router.replace('/(app)/(tabs)/my-listings');
+      router.replace('/(app)/my-listings');
     },
     onError: (err) => {
       setConfirmRemoveOpen(false);

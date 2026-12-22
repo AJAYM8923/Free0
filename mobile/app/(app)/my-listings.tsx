@@ -11,12 +11,13 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { ListingCard } from '../../../components/listings/ListingCard';
-import { AppButton } from '../../../components/ui/AppButton';
-import { ErrorBanner } from '../../../components/ui/ErrorBanner';
-import { colors, radius, spacing, typography } from '../../../constants/theme';
-import { getApiErrorMessage } from '../../../services/errors';
-import { fetchMyListings } from '../../../services/listings';
+import { ListingCard } from '../../components/listings/ListingCard';
+import { AppButton } from '../../components/ui/AppButton';
+import { ErrorBanner } from '../../components/ui/ErrorBanner';
+import { ScreenHeader } from '../../components/ui/ScreenHeader';
+import { colors, radius, spacing, typography } from '../../constants/theme';
+import { getApiErrorMessage } from '../../services/errors';
+import { fetchMyListings } from '../../services/listings';
 
 export default function MyListingsScreen() {
   const router = useRouter();
@@ -28,10 +29,8 @@ export default function MyListingsScreen() {
   const listings = data?.results ?? [];
 
   return (
-    <SafeAreaView style={styles.safeArea} edges={['top']}>
-      <View style={styles.header}>
-        <Text style={styles.headerTitle}>My Items</Text>
-      </View>
+    <SafeAreaView style={styles.safeArea}>
+      <ScreenHeader title="My Listings" />
 
       {isLoading ? (
         <View style={styles.centered}>
@@ -79,8 +78,8 @@ export default function MyListingsScreen() {
                 </View>
                 <Text style={styles.emptyTitle}>Nothing posted yet</Text>
                 <Text style={styles.emptyBody}>
-                  Items you post for swap or giveaway will appear here so you can
-                  edit, pause, or remove them anytime.
+                  Items you post for swap or giveaway appear here so you can edit,
+                  pause, or remove them anytime.
                 </Text>
                 <AppButton
                   label="Create Your First Listing"
@@ -99,18 +98,6 @@ const styles = StyleSheet.create({
   safeArea: {
     flex: 1,
     backgroundColor: colors.background,
-  },
-  header: {
-    paddingHorizontal: spacing.xl,
-    paddingVertical: spacing.md,
-    borderBottomWidth: 1,
-    borderBottomColor: colors.border,
-    backgroundColor: colors.surface,
-  },
-  headerTitle: {
-    ...typography.title,
-    fontSize: 20,
-    color: colors.secondary,
   },
   centered: {
     flex: 1,
@@ -148,6 +135,5 @@ const styles = StyleSheet.create({
     ...typography.body,
     color: colors.textSecondary,
     textAlign: 'center',
-    marginBottom: spacing.xs,
   },
 });

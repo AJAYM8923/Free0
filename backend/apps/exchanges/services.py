@@ -9,6 +9,8 @@ from rest_framework import status
 from rest_framework.exceptions import APIException, PermissionDenied, ValidationError
 
 from apps.listings.models import Listing, ListingStatus, ListingType
+from apps.notifications.models import NotificationType
+from apps.notifications.services import create_notification
 
 from .models import ACTIVE_EXCHANGE_STATUSES, ExchangeRequest, ExchangeStatus
 
@@ -27,6 +29,7 @@ def base_exchange_queryset():
         "requested_item__category",
         "offered_item__owner__profile",
         "offered_item__category",
+        "conversation",
     ).prefetch_related(
         "requested_item__images",
         "offered_item__images",
@@ -36,7 +39,6 @@ def base_exchange_queryset():
 def _lock_listings(item_ids: list[uuid.UUID]) -> dict[uuid.UUID, Listing]:
     """Lock Listing rows in deterministic ascending UUID order to avoid deadlocks."""
     unique_sorted = sorted(set(item_ids))
-    # Use select_for_update(of=("self",)) so joined User rows aren't locked unnecessarily.
     locked = (
         Listing.objects.select_for_update(of=("self",))
         .select_related("owner")
@@ -112,9 +114,7 @@ def create_exchange_request(
         requested_item=requested_item,
         status__in=ACTIVE_EXCHANGE_STATUSES,
     ).exists():
-        raise ExchangeConflictError(
-            "You already have an active request for this item."
-        )
+        raise ExchangeConflictError("You already have an active request for this item.")
 
     try:
         exchange = ExchangeRequest.objects.create(
@@ -131,15 +131,21 @@ def create_exchange_request(
             "You already have an active request for this item."
         ) from exc
 
+    create_notification(
+        user_id=requested_item.owner_id,
+        notification_type=NotificationType.EXCHANGE_REQUESTED,
+        title=f"New {request_type.lower()} request",
+        message=f"Someone requested your listing '{requested_item.title}'.",
+        related_resource_id=exchange.id,
+    )
     return _reload_exchange(exchange.id)
 
 
 @transaction.atomic
 def accept_exchange_request(*, exchange_id: uuid.UUID, actor) -> ExchangeRequest:
-    """Accept a pending request, reserve item(s), and close conflicting requests.
+    """Accept a pending request, reserve item(s), open chat, and reject conflicts.
 
-    Lock order is ALWAYS Listing(s) ascending by UUID -> ExchangeRequest, so two
-    concurrent accepts targeting the same item never deadlock.
+    Lock order is ALWAYS Listing(s) ascending by UUID -> ExchangeRequest to avoid deadlocks.
     """
     meta = get_object_or_404(
         ExchangeRequest.objects.values("requested_item_id", "offered_item_id"),
@@ -178,18 +184,41 @@ def accept_exchange_request(*, exchange_id: uuid.UUID, actor) -> ExchangeRequest
     exchange.accepted_at = timezone.now()
     exchange.save(update_fields=["status", "accepted_at", "updated_at"])
 
-    # Auto-reject conflicting pending requests touching any reserved item.
-    ExchangeRequest.objects.filter(
-        status=ExchangeStatus.PENDING,
-    ).filter(
-        Q(requested_item_id__in=item_ids) | Q(offered_item_id__in=item_ids)
-    ).exclude(
-        pk=exchange.pk
-    ).update(
-        status=ExchangeStatus.REJECTED,
-        updated_at=timezone.now(),
+    conflicting = list(
+        ExchangeRequest.objects.filter(status=ExchangeStatus.PENDING)
+        .filter(Q(requested_item_id__in=item_ids) | Q(offered_item_id__in=item_ids))
+        .exclude(pk=exchange.pk)
+        .values("id", "sender_id")
     )
+    if conflicting:
+        ExchangeRequest.objects.filter(
+            pk__in=[row["id"] for row in conflicting]
+        ).update(
+            status=ExchangeStatus.REJECTED,
+            updated_at=timezone.now(),
+        )
+        for row in conflicting:
+            create_notification(
+                user_id=row["sender_id"],
+                notification_type=NotificationType.EXCHANGE_REJECTED,
+                title="Request no longer available",
+                message="An item in your pending request was reserved for another exchange.",
+                related_resource_id=row["id"],
+            )
 
+    from apps.chats.services import ensure_conversation_for_exchange
+
+    ensure_conversation_for_exchange(exchange)
+    create_notification(
+        user_id=exchange.sender_id,
+        notification_type=NotificationType.EXCHANGE_ACCEPTED,
+        title="Exchange request accepted",
+        message=(
+            f"Your request for '{locked_map[exchange.requested_item_id].title}' "
+            "was accepted. Start chatting to coordinate!"
+        ),
+        related_resource_id=exchange.id,
+    )
     return _reload_exchange(exchange.id)
 
 
@@ -209,6 +238,13 @@ def reject_exchange_request(*, exchange_id: uuid.UUID, actor) -> ExchangeRequest
 
     exchange.status = ExchangeStatus.REJECTED
     exchange.save(update_fields=["status", "updated_at"])
+    create_notification(
+        user_id=exchange.sender_id,
+        notification_type=NotificationType.EXCHANGE_REJECTED,
+        title="Exchange request declined",
+        message="Your exchange request was declined by the owner.",
+        related_resource_id=exchange.id,
+    )
     return _reload_exchange(exchange.id)
 
 
@@ -251,6 +287,14 @@ def cancel_exchange_request(*, exchange_id: uuid.UUID, actor) -> ExchangeRequest
 
     exchange.status = ExchangeStatus.CANCELLED
     exchange.save(update_fields=["status", "updated_at"])
+    other_id = exchange.receiver_id if is_sender else exchange.sender_id
+    create_notification(
+        user_id=other_id,
+        notification_type=NotificationType.EXCHANGE_CANCELLED,
+        title="Exchange cancelled",
+        message="An exchange request was cancelled. Reserved items were released.",
+        related_resource_id=exchange.id,
+    )
     return _reload_exchange(exchange.id)
 
 
@@ -311,6 +355,15 @@ def confirm_exchange_completion(*, exchange_id: uuid.UUID, actor) -> ExchangeReq
         update_fields.append("status")
 
     exchange.save(update_fields=update_fields)
+    if exchange.status == ExchangeStatus.COMPLETED:
+        for uid in (exchange.sender_id, exchange.receiver_id):
+            create_notification(
+                user_id=uid,
+                notification_type=NotificationType.EXCHANGE_COMPLETED,
+                title="Exchange completed!",
+                message="Both participants confirmed completion. Thank you for reusing with Free0!",
+                related_resource_id=exchange.id,
+            )
     return _reload_exchange(exchange.id)
 
 
@@ -337,4 +390,12 @@ def dispute_exchange_request(
     exchange.status = ExchangeStatus.DISPUTED
     exchange.dispute_reason = reason.strip()
     exchange.save(update_fields=["status", "dispute_reason", "updated_at"])
+    other_id = exchange.receiver_id if actor.id == exchange.sender_id else exchange.sender_id
+    create_notification(
+        user_id=other_id,
+        notification_type=NotificationType.EXCHANGE_DISPUTED,
+        title="Exchange flagged as disputed",
+        message="A dispute was reported on your exchange. Completion is paused for review.",
+        related_resource_id=exchange.id,
+    )
     return _reload_exchange(exchange.id)

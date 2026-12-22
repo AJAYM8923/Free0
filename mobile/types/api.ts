@@ -138,6 +138,7 @@ export interface ExchangeRequest {
   status: ExchangeStatus;
   message: string;
   dispute_reason: string;
+  conversation_id: string | null;
   sender_confirmed_at: string | null;
   receiver_confirmed_at: string | null;
   accepted_at: string | null;
@@ -150,4 +151,45 @@ export interface CreateExchangePayload {
   requested_item: string;
   offered_item?: string | null;
   message?: string;
+}
+
+export interface Conversation {
+  id: string;
+  exchange_id: string;
+  exchange_status: ExchangeStatus;
+  item_title: string;
+  other_user: ListingOwner;
+  last_message_content: string | null;
+  last_message_at: string | null;
+  unread_count: number;
+  updated_at: string;
+}
+
+export interface ChatMessage {
+  id: string;
+  conversation: string;
+  sender: ListingOwner;
+  content: string;
+  read_at: string | null;
+  created_at: string;
+}
+
+export type NotificationType =
+  | 'EXCHANGE_REQUESTED'
+  | 'EXCHANGE_ACCEPTED'
+  | 'EXCHANGE_REJECTED'
+  | 'EXCHANGE_CANCELLED'
+  | 'EXCHANGE_COMPLETED'
+  | 'EXCHANGE_DISPUTED'
+  | 'NEW_MESSAGE'
+  | 'REVIEW_REMINDER';
+
+export interface NotificationItem {
+  id: string;
+  notification_type: NotificationType;
+  title: string;
+  message: string;
+  related_resource_id: string | null;
+  is_read: boolean;
+  created_at: string;
 }

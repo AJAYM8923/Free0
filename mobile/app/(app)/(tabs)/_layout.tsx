@@ -64,12 +64,12 @@ export default function TabsLayout() {
         }}
       />
       <Tabs.Screen
-        name="my-listings"
+        name="chats"
         options={{
-          title: 'My Items',
+          title: 'Chats',
           tabBarIcon: ({ color, size }) => (
             <Ionicons
-              name="albums-outline"
+              name="chatbubbles-outline"
               size={size}
               color={typeof color === 'string' ? color : colors.textSecondary}
             />

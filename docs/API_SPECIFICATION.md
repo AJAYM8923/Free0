@@ -92,19 +92,28 @@ All endpoints require authentication; detail & transition endpoints enforce part
 - `POST /api/v1/exchanges/{id}/complete/` — Idempotent confirmation; transitions to `COMPLETED` and completes items only after **both** participants confirm.
 - `POST /api/v1/exchanges/{id}/dispute/` — Flags `ACCEPTED`/`AWAITING_CONFIRMATION` as `DISPUTED` (blocks automatic completion).
 
+### Messaging (`/api/v1/conversations/`)
+All endpoints require authentication and enforce exchange-participant permissions (`403` for unrelated users).
+
+- `GET /api/v1/conversations/` — Caller's conversations ordered by `-updated_at` with `last_message_content`, `last_message_at`, and `unread_count` (single annotated query, zero N+1).
+- `GET /api/v1/conversations/{id}/messages/` — Ordered thread messages; marks incoming unread messages read (`read_at`).
+- `POST /api/v1/conversations/{id}/messages/` — Sends a text message (max 2000 chars) and creates a `NEW_MESSAGE` notification for the other participant.
+
+### Notifications (`/api/v1/notifications/`)
+- `GET /api/v1/notifications/` — Caller's paginated notifications (newest first).
+- `GET /api/v1/notifications/unread-count/` — `{ unread_count }`.
+- `POST /api/v1/notifications/{id}/read/` — Marks a single owned notification read (`404` for others).
+- `POST /api/v1/notifications/read-all/` — Marks all caller notifications read.
+
 ---
 
 ## Planned Endpoints (Future Phases)
 
-### Messaging & Notifications (Phase 6)
-- `GET /api/v1/conversations/`
-- `GET / POST /api/v1/conversations/{id}/messages/`
-- `GET /api/v1/notifications/`
-- `POST /api/v1/notifications/{id}/read/`
-
-### Users (Phase 8)
-- `POST /api/v1/users/{id}/block/`
-- `DELETE /api/v1/users/{id}/block/`
+### Community & Moderation (Phase 7–8)
+- `GET / POST / PATCH / DELETE /api/v1/wishlists/`
+- `POST /api/v1/reviews/` & `GET /api/v1/users/{id}/reviews/`
+- `POST /api/v1/reports/`
+- `POST / DELETE /api/v1/users/{id}/block/`
 
 ### Exchanges (Phase 5)
 - `POST /api/v1/exchanges/`
