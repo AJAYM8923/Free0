@@ -9,6 +9,8 @@ from rest_framework.request import Request
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from common.throttles import ExchangeCreateThrottle
+
 from .models import ExchangeRequest, ExchangeStatus
 from .serializers import (
     ExchangeCreateSerializer,
@@ -30,6 +32,11 @@ class ExchangeListCreateView(generics.ListCreateAPIView):
     """List the caller's exchanges or create a new swap/giveaway request."""
 
     permission_classes = [IsAuthenticated]
+
+    def get_throttles(self):
+        if self.request.method == "POST":
+            return [ExchangeCreateThrottle()]
+        return super().get_throttles()
 
     def get_serializer_class(self):
         if self.request.method == "POST":

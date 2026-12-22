@@ -2,6 +2,15 @@
 
 All notable changes to Free0 will be documented in this file.
 
+## [Unreleased] — Phase 8: Safety, Moderation & Quality
+
+### Added
+- `apps.moderation` (`Report`, `BlockedUser`) with DB constraints and Django Admin moderation actions (resolve, dismiss, hide reported listings, suspend users & revoke JWT tokens).
+- Endpoints: `POST /api/v1/reports/` (rate-limited `15/h`), `GET /api/v1/users/blocked/`, `POST/DELETE /api/v1/users/{id}/block/`.
+- Symmetric blocking enforced across listing discovery/nearby, exchange create/accept, and chat messaging, plus anti-spam throttle on `POST /api/v1/exchanges/` (`30/h`).
+- Mobile `ReportModal`, **Report Listing / Block User** controls on listing details, and **Blocked Users** screen under **Settings**.
+- Backend tests (`backend/tests/test_moderation.py`) and clean `manage.py check --deploy` audit.
+
 ## [Unreleased] — Phase 7: Community (Wish Lists, Ratings & Reviews)
 
 ### Added

@@ -89,6 +89,11 @@ export default function SettingsScreen() {
             onPress={() => router.push('/(app)/edit-profile')}
           />
           <AppButton
+            label="Blocked Users"
+            variant="secondary"
+            onPress={() => router.push('/(app)/blocked-users')}
+          />
+          <AppButton
             label="Log Out"
             variant="secondary"
             onPress={confirmLogout}

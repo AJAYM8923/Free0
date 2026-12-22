@@ -115,13 +115,13 @@ All endpoints require authentication and enforce exchange-participant permission
 - `POST /api/v1/reviews/` *(Auth, Exchange Participant)* — Submit 1–5 rating + optional comment after a `COMPLETED` exchange. `reviewed_user` is derived server-side; one review per participant per exchange (`409` on duplicate or incomplete).
 - `GET /api/v1/users/{id}/reviews/` *(Auth)* — Paginated reviews received by an active user.
 
----
+### Safety & Moderation (`/api/v1/reports/`, `/api/v1/users/.../block/`)
+- `POST /api/v1/reports/` *(Auth, throttled `15/h`)* — Report a listing and/or user (prevents self-reporting).
+- `GET /api/v1/users/blocked/` *(Auth)* — List users blocked by the caller.
+- `POST /api/v1/users/{id}/block/` *(Auth)* — Block another user (hides listings symmetrically and blocks new exchange requests/accepts and chat messages).
+- `DELETE /api/v1/users/{id}/block/` *(Auth)* — Unblock a user.
 
-## Planned Endpoints (Future Phases)
-
-### Safety & Moderation (Phase 8)
-- `POST /api/v1/reports/`
-- `POST / DELETE /api/v1/users/{id}/block/`
+*All MVP REST API endpoints are now implemented.*
 
 ### Exchanges (Phase 5)
 - `POST /api/v1/exchanges/`

@@ -23,6 +23,7 @@ urlpatterns = [
     path("api/v1/notifications/", include("apps.notifications.urls")),
     path("api/v1/wishlists/", include("apps.wishlists.urls")),
     path("api/v1/reviews/", include("apps.reviews.urls")),
+    path("api/v1/reports/", include("apps.moderation.report_urls")),
 ]
 
 if settings.DEBUG:

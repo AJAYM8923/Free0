@@ -4,8 +4,8 @@ All models use **PostgreSQL**, **UTC timezone-aware timestamps**, and **UUID pri
 
 ## Status Legend
 
-- **Phase 1–7 (Implemented):** `User`, `Profile`, `Category`, `Listing`, `ListingImage`, `ExchangeRequest`, `Conversation`, `Message`, `Notification`, `WishList`, `Review`
-- **Future Phases (Planned Spec):** `Report`, `BlockedUser`
+- **Phase 1–8 (Implemented):** `User`, `Profile`, `Category`, `Listing`, `ListingImage`, `ExchangeRequest`, `Conversation`, `Message`, `Notification`, `WishList`, `Review`, `Report`, `BlockedUser`
+- **All planned MVP tables implemented.**
 
 ---
 
@@ -114,10 +114,6 @@ Stores image URLs and storage IDs only (no binary blobs in PostgreSQL).
 `id (UUID)`, `exchange_request (FK -> ExchangeRequest, PROTECT)`, `reviewer (FK -> User, PROTECT)`, `reviewed_user (FK -> User, PROTECT)`, `rating (1..5)`, `comment (1000)`, `created_at`.
 *Constraints:* Unique `(exchange_request, reviewer)`, check `rating BETWEEN 1 AND 5`, check `reviewer != reviewed_user`.
 
----
-
-## Planned Models (Future Phases)
-
-### `Report` & `BlockedUser` (Phase 8)
-- `Report`: `id (UUID)`, `reporter (FK -> User)`, `reported_user (FK -> User, nullable)`, `reported_listing (FK -> Listing, nullable)`, `reason`, `description`, `status`, `created_at`, `resolved_at`.
-- `BlockedUser`: `id (UUID)`, `blocker (FK -> User)`, `blocked_user (FK -> User)`, `created_at`. Unique `(blocker, blocked_user)`, check `blocker != blocked_user`.
+### `moderation_report` & `moderation_blocked_user` (Phase 8 — Implemented)
+- `Report`: `id (UUID)`, `reporter (FK -> User, PROTECT)`, `reported_user (FK -> User, SET_NULL, nullable)`, `reported_listing (FK -> Listing, SET_NULL, nullable)`, `reason`, `description (1000)`, `status (OPEN|UNDER_REVIEW|RESOLVED|DISMISSED)`, `created_at`, `resolved_at`. Check `reported_user IS NOT NULL OR reported_listing IS NOT NULL`.
+- `BlockedUser`: `id (UUID)`, `blocker (FK -> User, CASCADE)`, `blocked_user (FK -> User, CASCADE)`, `created_at`. Unique `(blocker, blocked_user)`, check `blocker != blocked_user`.

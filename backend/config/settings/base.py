@@ -48,6 +48,7 @@ LOCAL_APPS = [
     "apps.notifications",
     "apps.wishlists",
     "apps.reviews",
+    "apps.moderation",
     "common",
 ]
 
@@ -140,6 +141,8 @@ REST_FRAMEWORK = {
         "auth_login": env("THROTTLE_AUTH_LOGIN", default="20/hour"),
         "auth_refresh": env("THROTTLE_AUTH_REFRESH", default="60/hour"),
         "auth_password_reset": env("THROTTLE_AUTH_PASSWORD_RESET", default="5/hour"),
+        "moderation_report": env("THROTTLE_MODERATION_REPORT", default="15/hour"),
+        "exchange_create": env("THROTTLE_EXCHANGE_CREATE", default="30/hour"),
     },
 }
 

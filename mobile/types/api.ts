@@ -214,3 +214,17 @@ export interface ReviewItem {
   comment: string;
   created_at: string;
 }
+
+export type ReportReason =
+  | 'PROHIBITED_ITEM'
+  | 'SCAM_OR_FRAUD'
+  | 'HARASSMENT'
+  | 'SPAM'
+  | 'MISLEADING_LISTING'
+  | 'OTHER';
+
+export interface BlockedUserItem {
+  id: string;
+  blocked_user: ListingOwner;
+  created_at: string;
+}

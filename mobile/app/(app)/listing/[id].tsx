@@ -13,6 +13,7 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { ReportModal } from '../../../components/moderation/ReportModal';
 import { AppButton } from '../../../components/ui/AppButton';
 import { ErrorBanner } from '../../../components/ui/ErrorBanner';
 import { ScreenHeader } from '../../../components/ui/ScreenHeader';
@@ -21,13 +22,17 @@ import { formatCondition, formatListingStatus } from '../../../features/listings
 import { fetchMe } from '../../../services/auth';
 import { getApiErrorMessage } from '../../../services/errors';
 import { deleteListing, fetchListingDetail, updateListing } from '../../../services/listings';
+import { blockUser } from '../../../services/moderation';
 
 export default function ListingDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const router = useRouter();
   const queryClient = useQueryClient();
   const [confirmRemoveOpen, setConfirmRemoveOpen] = useState(false);
+  const [reportOpen, setReportOpen] = useState(false);
+  const [blockConfirmOpen, setBlockConfirmOpen] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
+  const [actionSuccess, setActionSuccess] = useState<string | null>(null);
 
   const { data: me } = useQuery({
     queryKey: ['me'],
@@ -70,6 +75,20 @@ export default function ListingDetailScreen() {
     },
   });
 
+  const blockMutation = useMutation({
+    mutationFn: () => blockUser(listing!.owner.id),
+    onSuccess: () => {
+      setBlockConfirmOpen(false);
+      void queryClient.invalidateQueries({ queryKey: ['listings'] });
+      void queryClient.invalidateQueries({ queryKey: ['blocked-users'] });
+      router.replace('/(app)/(tabs)');
+    },
+    onError: (err) => {
+      setBlockConfirmOpen(false);
+      setActionError(getApiErrorMessage(err, 'Could not block user.'));
+    },
+  });
+
   const isOwner = Boolean(me && listing && me.id === listing.owner.id);
   const locationLabel = listing
     ? [listing.locality, listing.city].filter(Boolean).join(', ')
@@ -94,6 +113,11 @@ export default function ListingDetailScreen() {
         </View>
       ) : (
         <ScrollView contentContainerStyle={styles.container}>
+          {actionSuccess && (
+            <View style={{ paddingHorizontal: spacing.xl }}>
+              <ErrorBanner tone="success" message={actionSuccess} />
+            </View>
+          )}
           {actionError && (
             <View style={{ paddingHorizontal: spacing.xl }}>
               <ErrorBanner message={actionError} />
@@ -206,14 +230,26 @@ export default function ListingDetailScreen() {
                 />
               </View>
             ) : !isOwner && listing.status === 'AVAILABLE' ? (
-              <AppButton
-                label={
-                  listing.listing_type === 'GIVEAWAY'
-                    ? 'Request Giveaway'
-                    : 'Request Swap'
-                }
-                onPress={() => router.push(`/(app)/exchange/request/${listing.id}`)}
-              />
+              <View style={styles.ownerActions}>
+                <AppButton
+                  label={
+                    listing.listing_type === 'GIVEAWAY'
+                      ? 'Request Giveaway'
+                      : 'Request Swap'
+                  }
+                  onPress={() => router.push(`/(app)/exchange/request/${listing.id}`)}
+                />
+                <AppButton
+                  label="Report Listing"
+                  variant="ghost"
+                  onPress={() => setReportOpen(true)}
+                />
+                <AppButton
+                  label="Block User"
+                  variant="ghost"
+                  onPress={() => setBlockConfirmOpen(true)}
+                />
+              </View>
             ) : !isOwner ? (
               <View style={styles.exchangeNote}>
                 <Ionicons name="information-circle-outline" size={18} color={colors.primaryDark} />
@@ -225,6 +261,49 @@ export default function ListingDetailScreen() {
           </View>
         </ScrollView>
       )}
+
+      <ReportModal
+        visible={reportOpen}
+        title="Report listing"
+        reportedListingId={listing?.id}
+        reportedUserId={listing?.owner.id}
+        onClose={() => setReportOpen(false)}
+        onSubmitted={() => {
+          setActionError(null);
+          setActionSuccess('Report submitted. Thank you for keeping Free0 safe.');
+        }}
+      />
+
+      <Modal
+        visible={blockConfirmOpen}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setBlockConfirmOpen(false)}
+      >
+        <View style={styles.modalBackdrop}>
+          <View style={styles.modalCard}>
+            <Text style={styles.modalTitle}>Block user?</Text>
+            <Text style={styles.modalBody}>
+              You will no longer see each other’s listings or be able to start new
+              exchanges or messages.
+            </Text>
+            <View style={styles.modalActions}>
+              <AppButton
+                label="Cancel"
+                variant="secondary"
+                onPress={() => setBlockConfirmOpen(false)}
+                disabled={blockMutation.isPending}
+              />
+              <AppButton
+                label="Block User"
+                variant="danger"
+                loading={blockMutation.isPending}
+                onPress={() => blockMutation.mutate()}
+              />
+            </View>
+          </View>
+        </View>
+      </Modal>
 
       <Modal
         visible={confirmRemoveOpen}

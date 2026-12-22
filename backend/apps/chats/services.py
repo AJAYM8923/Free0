@@ -9,6 +9,7 @@ from rest_framework import status
 from rest_framework.exceptions import APIException, PermissionDenied, ValidationError
 
 from apps.exchanges.models import ExchangeRequest, ExchangeStatus
+from apps.moderation.services import is_blocked_between
 from apps.notifications.models import NotificationType
 from apps.notifications.services import create_notification
 
@@ -89,6 +90,9 @@ def send_message(*, conversation_id: uuid.UUID, sender, content: str) -> Message
     """Create a text message inside an exchange conversation and notify recipient."""
     conversation = _get_participant_conversation(conversation_id, sender)
     exchange = conversation.exchange_request
+
+    if is_blocked_between(exchange.sender_id, exchange.receiver_id):
+        raise PermissionDenied("Messaging is blocked between these users.")
 
     if exchange.status not in MESSAGING_ALLOWED_STATUSES:
         raise MessagingConflictError(

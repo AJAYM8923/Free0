@@ -9,6 +9,7 @@ from rest_framework import status
 from rest_framework.exceptions import APIException, PermissionDenied, ValidationError
 
 from apps.listings.models import Listing, ListingStatus, ListingType
+from apps.moderation.services import is_blocked_between
 from apps.notifications.models import NotificationType
 from apps.notifications.services import create_notification
 
@@ -76,6 +77,9 @@ def create_exchange_request(
 
     if requested_item.owner_id == sender.id:
         raise ValidationError({"requested_item": "You cannot request your own item."})
+
+    if is_blocked_between(sender.id, requested_item.owner_id):
+        raise PermissionDenied("You cannot interact with this user.")
 
     if requested_item.status != ListingStatus.AVAILABLE:
         raise ExchangeConflictError("Requested item is not currently available.")
@@ -163,6 +167,8 @@ def accept_exchange_request(*, exchange_id: uuid.UUID, actor) -> ExchangeRequest
     )
     if exchange.receiver_id != actor.id:
         raise PermissionDenied("Only the recipient can accept this request.")
+    if is_blocked_between(exchange.sender_id, exchange.receiver_id):
+        raise PermissionDenied("Cannot accept an exchange involving a blocked user.")
     if exchange.status != ExchangeStatus.PENDING:
         raise ExchangeConflictError(
             f"Cannot accept a request with status {exchange.status}."

@@ -10,6 +10,8 @@ from rest_framework.request import Request
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from apps.moderation.services import get_blocked_user_ids_for
+
 from .filters import ListingFilter
 from .geo import filter_and_annotate_nearby
 from .models import Listing, ListingImage, ListingStatus
@@ -61,10 +63,14 @@ class ListingListCreateView(generics.ListCreateAPIView):
         return ListingReadSerializer
 
     def get_queryset(self):
-        return _base_listing_queryset().filter(
+        qs = _base_listing_queryset().filter(
             status=ListingStatus.AVAILABLE,
             owner__is_active=True,
         )
+        blocked_ids = get_blocked_user_ids_for(self.request.user)
+        if blocked_ids:
+            qs = qs.exclude(owner_id__in=blocked_ids)
+        return qs
 
     @extend_schema(
         tags=["Listings"],
@@ -114,6 +120,9 @@ class NearbyListingsView(generics.ListAPIView):
             status=ListingStatus.AVAILABLE,
             owner__is_active=True,
         )
+        blocked_ids = get_blocked_user_ids_for(self.request.user)
+        if blocked_ids:
+            qs = qs.exclude(owner_id__in=blocked_ids)
         return filter_and_annotate_nearby(
             qs,
             latitude=params.validated_data["lat"],

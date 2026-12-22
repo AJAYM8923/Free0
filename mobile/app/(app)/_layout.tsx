@@ -22,6 +22,7 @@ export default function AppLayout() {
       <Stack.Screen name="wishlists/index" />
       <Stack.Screen name="wishlists/create" />
       <Stack.Screen name="reviews/[userId]" />
+      <Stack.Screen name="blocked-users" />
       <Stack.Screen name="edit-profile" />
       <Stack.Screen name="settings" />
     </Stack>
