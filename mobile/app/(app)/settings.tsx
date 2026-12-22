@@ -77,7 +77,7 @@ export default function SettingsScreen() {
           <View style={styles.row}>
             <Text style={styles.rowLabel}>Verification</Text>
             <Text style={styles.rowValue}>
-              {me?.email_verified ? 'Verified' : 'Pending launch rollout'}
+              {me?.email_verified ? 'Verified' : 'Not verified'}
             </Text>
           </View>
         </View>

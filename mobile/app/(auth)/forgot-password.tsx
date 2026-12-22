@@ -92,7 +92,7 @@ export default function ForgotPasswordScreen() {
             <Text style={styles.subtitle}>
               {step === 'request'
                 ? 'Enter your email and we will send reset instructions if an account exists.'
-                : 'Paste the UID and Token from the reset email (or Django console in dev) to set a new password.'}
+                : 'Paste the UID and Token from your reset email to set a new password.'}
             </Text>
           </View>
 

@@ -118,10 +118,10 @@ export default function ProfileTabScreen() {
                 <Text
                   style={[
                     styles.statValue,
-                    { color: me.email_verified ? colors.success : colors.warning },
+                    { color: me.email_verified ? colors.success : colors.textSecondary },
                   ]}
                 >
-                  {me.email_verified ? 'Yes' : 'Soon'}
+                  {me.email_verified ? 'Yes' : 'No'}
                 </Text>
                 <Text style={styles.statLabel}>Verified</Text>
               </View>
