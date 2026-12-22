@@ -21,7 +21,8 @@
       },
       "env": {
         "EXPO_PUBLIC_APP_ENV": "beta",
-        "EXPO_PUBLIC_RELEASE_LABEL": "0.1.0-beta.1"
+        "EXPO_PUBLIC_RELEASE_LABEL": "0.1.0-beta.1",
+        "SENTRY_DISABLE_AUTO_UPLOAD": "true"
       }
     },
     "production": {
@@ -30,7 +31,8 @@
       },
       "env": {
         "EXPO_PUBLIC_APP_ENV": "production",
-        "EXPO_PUBLIC_RELEASE_LABEL": "1.0.0"
+        "EXPO_PUBLIC_RELEASE_LABEL": "1.0.0",
+        "SENTRY_DISABLE_AUTO_UPLOAD": "true"
       }
     }
   },
