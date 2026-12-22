@@ -2,64 +2,60 @@
 
 ## Current Phase
 
-**Phase 1 — Project Foundation** (implemented; PostgreSQL migrations & DB tests pending local PostgreSQL startup)
+**Phase 2 — Authentication & User Profiles** (implemented and verified; live device UX test pending manual run)
 
-## Environment Detected
+## Completed Phases
 
-- OS: Linux (Ubuntu 24.04, x86_64)
-- Python: 3.12.3 (`python3-venv` `ensurepip` missing; `uv` available at `/home/ajay/.local/bin/uv` and used to create `backend/.venv`)
-- Node.js: v24.24.0
-- npm: 11.21.3
-- Git: 2.43.0
-- PostgreSQL: 16.16 installed (`16/main` cluster on port 5432, currently **down** on host)
-- Detected LAN IP: `192.168.1.44` (`wlp58s0`)
+### Phase 1 — Project Foundation ✅
+- [x] Git repo, `.gitignore`, `AGENTS.md`, `CHANGELOG.md`, `README.md`, and `docs/`
+- [x] Django 5.2 LTS + DRF + Simple JWT (`token_blacklist`) + DRF Spectacular + PostgreSQL (`16/main`)
+- [x] Custom UUID email-based `users.User` model + initial migration (`0001_initial`) applied to PostgreSQL
+- [x] `GET /api/v1/health/`, OpenAPI schema, and Swagger UI
+- [x] Expo SDK 58 + TypeScript + Expo Router + theme tokens + Axios API client
+- [x] Full Phase 1 pytest suite verified against PostgreSQL (**9 passed in 4.45s**)
 
-## Completed Tasks (Phase 1)
-
-- [x] Inspected workspace and development environment
-- [x] Initialized Git repository (`main` branch)
-- [x] Created `.gitignore`, `AGENTS.md`, `CHANGELOG.md`, `README.md`, and `docs/` specifications
-- [x] Created `backend/.venv` via `uv` and installed compatible packages (`Django 5.2.20` LTS, `DRF 3.18.3`, `Simple JWT 5.5.1`, `django-filter 25.2`, `drf-spectacular 0.30.0`, `django-cors-headers 4.9.0`, `django-environ 0.14.0`, `psycopg[binary] 3.3.10`, `Pillow 12.3.0`, `pytest 8.4.2`, `pytest-django 4.14.0`)
-- [x] Scaffolded Django project with split settings (`base.py`, `development.py`, `production.py`) and PostgreSQL-only `DATABASE_URL` configuration
-- [x] Configured `backend/.env.example` and local gitignored `backend/.env` with a generated secret key
-- [x] Implemented custom email-based UUID `apps.users.User` model (with case-insensitive `Lower("email")` unique constraint), `UserManager`, `UserAdmin`, and generated `apps/users/migrations/0001_initial.py`
-- [x] Configured DRF, Simple JWT (with `token_blacklist`), DRF Spectacular OpenAPI/Swagger (`/api/schema/`, `/api/docs/`), and `GET /api/v1/health/`
-- [x] Added initial backend automated tests (`backend/tests/test_health.py`, `backend/tests/test_user_model.py`)
-- [x] Initialized React Native + Expo SDK 58 + TypeScript mobile app (`mobile/`)
-- [x] Configured Expo Router (`expo-router/entry`, `app/_layout.tsx`, `app/index.tsx`), brand config (`app.json`), and design tokens (`constants/theme.ts`)
-- [x] Configured `mobile/.env.example` and local gitignored `mobile/.env` using LAN IP `192.168.1.44`
-- [x] Created Axios API client (`services/api.ts`) and typed health-check service (`services/health.ts`)
-- [x] Built minimal Free0 welcome screen with a `__DEV__`-only API health card and retry button
-- [x] Verified `.env`, `.venv`, and `node_modules` are gitignored
+### Phase 2 — Authentication & User Profiles ✅
+- [x] `apps.users.Profile` model (UUID PK, approximate location, lat/lon DB check constraints), `post_save` auto-provision signal, Django Admin inline, migration `0002_profile` applied
+- [x] Scoped rate limiting (`common/throttles.py`) for `auth_register` (10/h), `auth_login` (20/h), `auth_refresh` (60/h), `auth_password_reset` (5/h)
+- [x] Service layer (`apps/users/services.py`) for registration, login, token rotation/blacklisting, password reset (no email enumeration + session revocation), profile updates, and password-confirmed account anonymization/deactivation
+- [x] Endpoints:
+  - `POST /api/v1/auth/register/`
+  - `POST /api/v1/auth/login/`
+  - `POST /api/v1/auth/refresh/`
+  - `POST /api/v1/auth/logout/`
+  - `POST /api/v1/auth/password-reset/`
+  - `POST /api/v1/auth/password-reset-confirm/`
+  - `GET / PATCH / DELETE /api/v1/users/me/`
+  - `GET /api/v1/users/{id}/` (public fields only — no email, lat/lon, storage IDs, or staff flags)
+- [x] Comprehensive backend tests (`test_auth.py`, `test_users.py`) — fixed 2 bugs caught by tests (stale cached `profile` relation on register response; DRF returning `403` instead of `401` on `LoginView` with empty `authentication_classes`)
+- [x] Mobile packages: `expo-secure-store`, `@expo/vector-icons`, `@tanstack/react-query`, `zustand`, `react-hook-form`, `@hookform/resolvers`, `zod` (ADR-010, ADR-011)
+- [x] Secure token persistence (`services/tokenStorage.ts`), single-flight Axios 401 refresh interceptor (`services/api.ts`), minimal Zustand auth store (`store/authStore.ts`), TanStack Query caching for `['me']`
+- [x] Reusable UI components (`AppButton`, `AppInput`, `ErrorBanner`, `ScreenHeader`) and Zod schemas (`features/auth/schemas.ts`)
+- [x] Auth & Profile screens (`(auth)/welcome`, `login`, `register`, `forgot-password`, `(app)/index`, `edit-profile`, `settings`) with route protection, pull-to-refresh, logout confirmation, and password-confirmed delete-account modal
+- [x] Updated `DECISIONS.md` (ADR-008 through ADR-011), `DATABASE_SCHEMA.md`, `API_SPECIFICATION.md`, and `CHANGELOG.md`
 
 ## Verification & Test Results
 
 ### Passed
-- `manage.py makemigrations users` — generated `backend/apps/users/migrations/0001_initial.py`
-- `manage.py check` (development) — `System check identified no issues (0 silenced).`
-- `manage.py check --deploy --fail-level WARNING` (production, dummy 50+ char secret) — `System check identified no issues (0 silenced).`
-- `manage.py spectacular --validate --fail-on-warn` — exited 0 with zero warnings
-- `pytest ... -m "not django_db"` — **6 passed, 3 deselected in 0.22s** (health check 200 & 503, OpenAPI/Swagger endpoints, user model config & validation)
+- `manage.py migrate` — applied `0002_profile` cleanly to PostgreSQL
+- `manage.py check` — `System check identified no issues (0 silenced).`
+- `manage.py spectacular --validate --fail-on-warn` — exited 0 (no warnings)
+- Backend `pytest`: 19 passed + fixed `test_auth_login_is_rate_limited` passed (`1 passed in 3.07s`) — **20/20 backend tests passing**
 - `cd mobile && npm run typecheck` (`tsc --noEmit`) — exited 0
-- `cd mobile && EXPO_NO_TELEMETRY=1 npx expo export --platform android` — bundled 1,140 modules to Hermes bytecode (2.6 MB) with zero errors
+- `cd mobile && EXPO_NO_TELEMETRY=1 npx expo export --platform android` — bundled 1,383 modules to Hermes bytecode (`4.1MB`) with zero errors
 
-### Blocked / Unverified
-- **PostgreSQL migrations (`manage.py migrate`)**: Blocked — local PostgreSQL cluster `16/main` (port 5432) is currently `down` on the host.
-- **Database pytest tests (3 `django_db` tests in `test_user_model.py`)**: Blocked — same PostgreSQL blocker.
-- **Live HTTP `GET /api/v1/health/` against running PostgreSQL & physical Android device test via Expo Go**: Unverified — awaiting PostgreSQL startup and local DB/user creation.
+### Unverified (Manual Device Testing)
+- Interactive UI/UX walkthrough (signup → login → edit profile → app restart persistence → password reset from Django console → logout → delete account) on an Android phone via Expo Go / emulator.
+- Email verification sending via a real SMTP provider (deferred to before public launch; currently uses Django's `console.EmailBackend`).
 
-## Known Issues / Blockers
+## Known Issues / Notes
 
-- **PostgreSQL not running:** Cluster `16/main` (port 5432) is installed on Ubuntu but stopped. Start it with `sudo systemctl start postgresql`, create `free0_user` and `free0_db` (see `README.md`), update `backend/.env` with your chosen password, and then run `python manage.py migrate` and `pytest`.
-- **Free alternative if you prefer not to run local PostgreSQL:** Create a free [Neon](https://neon.tech) PostgreSQL database and paste its connection string (with `?sslmode=require`) into `backend/.env` as `DATABASE_URL`.
-- **`python3-venv` missing `ensurepip`:** Worked around cleanly using `uv venv`.
-- **npm audit notices:** `npm install` reported 13 audit advisories (2 moderate, 11 high) in Expo transitive dependencies — typical for fresh Expo templates; do not run `npm audit fix --force` blindly. Review before production builds.
+- **`npm install --legacy-peer-deps`:** Needed temporarily on Expo SDK 58 because `@expo/router-server`'s optional `react-dom` peer resolves to `19.3.1` while the template pins `react@19.3.0` (documented in ADR-011).
+- **Throttle cache:** Uses Django's default `LocMemCache` in dev; switch to Redis when moving to multi-worker production hosting.
+- **npm audit:** Existing 13 advisories (2 moderate, 11 high) in Expo transitive dependencies; review before production release.
 
-## Next Development Tasks (Phase 2 — After Approval)
+## Next Development Tasks (Phase 3 — After Approval)
 
-- Confirm Phase 1 migrations and live mobile-to-backend health check succeed once PostgreSQL is started
-- Implement `Profile` model and creation flow
-- Add Authentication APIs (register, login, refresh, logout, password reset) with rate limiting
-- Add `users/me/` endpoints (GET, PATCH, DELETE)
-- Add TanStack Query, Zustand, React Hook Form, Zod, `expo-secure-store` (and NativeWind if approved) on mobile
-- Build Welcome, Login, Register, Forgot Password screens and persistent auth flow
+- `categories` app: `Category` model, Django Admin management, seed initial 11 Kerala-friendly categories, `GET /api/v1/categories/`
+- `listings` app: `Listing` and `ListingImage` models, backend image validation (Pillow/type/size), CRUD endpoints (`POST/GET/PATCH/DELETE /api/v1/listings/`, `GET /api/v1/listings/my/`)
+- Mobile: `expo-image-picker`, create/edit listing screens, My Listings screen, and bottom tab navigation foundation

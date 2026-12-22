@@ -4,8 +4,8 @@ All models use **PostgreSQL**, **UTC timezone-aware timestamps**, and **UUID pri
 
 ## Status Legend
 
-- **Phase 1 (Implemented):** `User`
-- **Future Phases (Planned Spec):** `Profile`, `Category`, `Listing`, `ListingImage`, `ExchangeRequest`, `WishList`, `Conversation`, `Message`, `Review`, `Notification`, `Report`, `BlockedUser`
+- **Phase 1–2 (Implemented):** `User`, `Profile`
+- **Future Phases (Planned Spec):** `Category`, `Listing`, `ListingImage`, `ExchangeRequest`, `WishList`, `Conversation`, `Message`, `Review`, `Notification`, `Report`, `BlockedUser`
 
 ---
 
@@ -26,12 +26,26 @@ Custom Django user model (`AUTH_USER_MODEL = "users.User"`).
 | `date_joined` | DateTimeField | Default `timezone.now` (UTC) |
 | `updated_at` | DateTimeField | `auto_now=True` |
 
+### `users_profile` (Phase 2 — Implemented)
+Auto-provisioned for every `User` via `post_save` signal (`apps/users/signals.py`).
+
+| Field | Type | Constraints / Notes |
+| --- | --- | --- |
+| `id` | UUID | PK, default `uuid.uuid4`, non-editable |
+| `user` | OneToOne → `User` | `CASCADE`, `related_name="profile"` |
+| `display_name` | CharField (100) | Blank allowed at signal creation; min 2 chars on API |
+| `avatar_url` | URLField (500) | Blank allowed |
+| `avatar_storage_id` | CharField (255) | Blank allowed (private) |
+| `bio` | TextField (500) | Blank allowed |
+| `city` | CharField (100) | Indexed, blank allowed |
+| `locality` | CharField (100) | Blank allowed |
+| `latitude` | DecimalField (9,6) | Nullable, check `-90..90` (never exposed publicly) |
+| `longitude` | DecimalField (9,6) | Nullable, check `-180..180` (never exposed publicly) |
+| `created_at` / `updated_at` | DateTimeField | UTC timestamps |
+
 ---
 
 ## Planned Models (Future Phases)
-
-### `Profile` (Phase 2)
-`id (UUID)`, `user (OneToOne -> User)`, `display_name`, `avatar_url`, `avatar_storage_id`, `bio`, `city`, `locality`, `latitude`, `longitude`, `created_at`, `updated_at`.
 
 ### `Category` (Phase 3)
 `id (UUID)`, `name (unique)`, `slug (unique)`, `icon`, `is_active`, `created_at`, `updated_at`.

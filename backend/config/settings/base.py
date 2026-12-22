@@ -128,7 +128,15 @@ REST_FRAMEWORK = {
     "DEFAULT_RENDERER_CLASSES": (
         "rest_framework.renderers.JSONRenderer",
     ),
+    "DEFAULT_THROTTLE_RATES": {
+        "auth_register": env("THROTTLE_AUTH_REGISTER", default="10/hour"),
+        "auth_login": env("THROTTLE_AUTH_LOGIN", default="20/hour"),
+        "auth_refresh": env("THROTTLE_AUTH_REFRESH", default="60/hour"),
+        "auth_password_reset": env("THROTTLE_AUTH_PASSWORD_RESET", default="5/hour"),
+    },
 }
+
+DEFAULT_FROM_EMAIL = env("DEFAULT_FROM_EMAIL", default="Free0 <no-reply@free0.local>")
 
 SIMPLE_JWT = {
     "ACCESS_TOKEN_LIFETIME": timedelta(minutes=env.int("JWT_ACCESS_MINUTES", default=15)),

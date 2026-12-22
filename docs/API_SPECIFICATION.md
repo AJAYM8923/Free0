@@ -37,21 +37,29 @@ Public health-check endpoint verifying API availability and PostgreSQL connectiv
 
 ---
 
+## Implemented Endpoints (Phase 2)
+
+### Authentication (`/api/v1/auth/`)
+All public auth endpoints are rate-limited (`auth_register`: `10/h`, `auth_login`: `20/h`, `auth_refresh`: `60/h`, `auth_password_reset`: `5/h`).
+
+- `POST /api/v1/auth/register/` — Creates `User` + `Profile`, returns `201 { user, tokens: { access, refresh } }`.
+- `POST /api/v1/auth/login/` — Email/password login (case-insensitive email), returns `200 { user, tokens }` or `401`.
+- `POST /api/v1/auth/refresh/` — Rotates refresh token and blacklists the previous token.
+- `POST /api/v1/auth/logout/` *(Auth)* — Blacklists the provided `refresh` token.
+- `POST /api/v1/auth/password-reset/` — Always returns generic `200` (prevents email enumeration); dispatches UID/token email (console backend in dev).
+- `POST /api/v1/auth/password-reset-confirm/` — Verifies UID/token, updates password, and revokes all outstanding refresh tokens.
+
+### Users (`/api/v1/users/`)
+- `GET /api/v1/users/me/` *(Auth)* — Private account + profile fields for the signed-in user.
+- `PATCH /api/v1/users/me/` *(Auth)* — Updates profile fields (`display_name`, `bio`, `city`, `locality`, `latitude`, `longitude`, `avatar_url`, `avatar_storage_id`). Account/privilege fields are read-only.
+- `DELETE /api/v1/users/me/` *(Auth)* — Requires `{ password }`; deactivates, anonymizes PII, and revokes all refresh tokens.
+- `GET /api/v1/users/{id}/` *(Auth)* — Strictly public fields only (`id`, `display_name`, `avatar_url`, `bio`, `city`, `locality`, `date_joined`, `average_rating`, `completed_exchanges_count`). Never exposes `email`, `latitude`, `longitude`, `avatar_storage_id`, `email_verified`, or `is_staff`.
+
+---
+
 ## Planned Endpoints (Future Phases)
 
-### Authentication (Phase 2)
-- `POST /api/v1/auth/register/`
-- `POST /api/v1/auth/login/`
-- `POST /api/v1/auth/refresh/`
-- `POST /api/v1/auth/logout/`
-- `POST /api/v1/auth/password-reset/`
-- `POST /api/v1/auth/password-reset-confirm/`
-
-### Users (Phase 2 / Phase 8)
-- `GET /api/v1/users/me/`
-- `PATCH /api/v1/users/me/`
-- `DELETE /api/v1/users/me/`
-- `GET /api/v1/users/{id}/`
+### Users (Phase 8)
 - `POST /api/v1/users/{id}/block/`
 - `DELETE /api/v1/users/{id}/block/`
 

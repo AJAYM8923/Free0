@@ -1,4 +1,5 @@
 import axios from 'axios';
+import { useRouter } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
@@ -10,9 +11,10 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { colors, radius, spacing, typography } from '../constants/theme';
-import { API_BASE_URL } from '../services/api';
-import { fetchHealthStatus, HealthCheckResult } from '../services/health';
+import { AppButton } from '../../components/ui/AppButton';
+import { colors, radius, spacing, typography } from '../../constants/theme';
+import { API_BASE_URL } from '../../services/api';
+import { fetchHealthStatus, HealthCheckResult } from '../../services/health';
 
 type ConnectionState =
   | { kind: 'checking' }
@@ -21,6 +23,7 @@ type ConnectionState =
 const HIGHLIGHTS = ['Swap', 'Give Away', 'Local Reuse'] as const;
 
 export default function WelcomeScreen() {
+  const router = useRouter();
   const [connection, setConnection] = useState<ConnectionState>({
     kind: 'checking',
   });
@@ -53,9 +56,7 @@ export default function WelcomeScreen() {
   }, []);
 
   useEffect(() => {
-    if (!__DEV__) {
-      return;
-    }
+    if (!__DEV__) return;
     void checkBackend();
     return () => {
       abortRef.current?.abort();
@@ -91,9 +92,17 @@ export default function WelcomeScreen() {
         </View>
 
         <View style={styles.footer}>
-          <Text style={styles.phaseNote}>
-            Foundation build · Authentication arrives in Phase 2
-          </Text>
+          <View style={styles.actions}>
+            <AppButton
+              label="Create Account"
+              onPress={() => router.push('/(auth)/register')}
+            />
+            <AppButton
+              label="Log In"
+              variant="secondary"
+              onPress={() => router.push('/(auth)/login')}
+            />
+          </View>
 
           {__DEV__ && (
             <DevConnectionCard
@@ -179,7 +188,7 @@ const styles = StyleSheet.create({
     flexGrow: 1,
     justifyContent: 'space-between',
     paddingHorizontal: spacing.xl,
-    paddingTop: spacing.xxl * 2,
+    paddingTop: spacing.xxl * 1.5,
     paddingBottom: spacing.xl,
   },
   hero: {
@@ -236,13 +245,11 @@ const styles = StyleSheet.create({
     color: colors.secondary,
   },
   footer: {
-    gap: spacing.lg,
+    gap: spacing.xl,
     marginTop: spacing.xxl,
   },
-  phaseNote: {
-    ...typography.caption,
-    color: colors.textSecondary,
-    textAlign: 'center',
+  actions: {
+    gap: spacing.md,
   },
   devCard: {
     backgroundColor: colors.surface,

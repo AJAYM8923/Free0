@@ -45,3 +45,26 @@
 - **Status:** Accepted
 - **Decision:** Execute a lightweight `SELECT 1` database check inside the health endpoint, returning HTTP `200` when healthy and HTTP `503` when PostgreSQL is unreachable.
 - **Reason:** Useful for both local setup verification and Render uptime/readiness checks without exposing sensitive error details or credentials.
+
+## ADR-008: Deactivate & Anonymize on Account Deletion
+- **Date:** 2026-12-22
+- **Status:** Accepted
+- **Decision:** `DELETE /api/v1/users/me/` requires password confirmation, blacklists all outstanding refresh tokens, sets `is_active = False`, replaces email with `deleted-<uuid>@deleted.local`, sets an unusable password, and wipes Profile PII instead of hard-deleting the `User` row.
+- **Reason:** Protects user privacy immediately while preserving referential integrity for future exchanges, messages, and reviews (Phases 5–7).
+
+## ADR-009: Single-Flight JWT Refresh & SecureStore Token Persistence
+- **Date:** 2026-12-22
+- **Status:** Accepted
+- **Decision:** Mobile stores JWT tokens in `expo-secure-store` (native Android Keystore / iOS Keychain) and uses an Axios 401 response interceptor with a single shared `refreshInFlight` promise so concurrent expired requests do not race and blacklist each other under Simple JWT token rotation. Web preview keeps tokens in memory only (never `AsyncStorage`/`localStorage`).
+
+## ADR-010: Continue with Token-Based `StyleSheet` Over NativeWind in Phase 2
+- **Date:** 2026-12-22
+- **Status:** Accepted
+- **Decision:** Keep Free0's centralized `constants/theme.ts` tokens and reusable UI primitives (`AppButton`, `AppInput`, `ErrorBanner`, `ScreenHeader`) instead of introducing NativeWind on Expo SDK 58 / React Native 0.88.
+- **Reason:** Avoids extra Metro/Tailwind peer-dependency churn while keeping the bundle clean, strict TypeScript-typed, and fast. Can be revisited later if requested.
+
+## ADR-011: Pin `react-dom@19.3.0` for Expo SDK 58 Web Testing
+- **Date:** 2026-12-22
+- **Status:** Accepted (Supersedes temporary `--legacy-peer-deps` note)
+- **Decision:** Installed `react-dom@19.3.0` and `react-native-web@0.22.0` to match the template's pinned `react@19.3.0`, enabling browser-based dev testing (`npm run web`) without `--legacy-peer-deps`.
+- **Note:** Android remains the primary target; web tokens stay in memory only (`services/tokenStorage.ts`), so a full browser refresh signs out.
