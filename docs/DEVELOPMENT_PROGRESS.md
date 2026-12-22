@@ -2,56 +2,51 @@
 
 ## Current Phase
 
-**Phase 8 — Safety, Moderation, Security Review & Quality** (all MVP code phases 1–8 complete and verified!)
+**Phase 9 (Preparation Complete) — Ready for Hosted Beta Deployment (`v0.1.0-beta.1`)**
+
+Local deployment preparation is complete and verified. **No external cloud resources, Git pushes, Render deployments, or EAS builds have been triggered yet** — awaiting user approval.
 
 ## Completed Phases
 
-### Phase 1 — Project Foundation ✅
-- Git repo, docs, Django 5.2 LTS + DRF + Simple JWT (`token_blacklist`) + DRF Spectacular + PostgreSQL (`16/main`)
-- Custom UUID email-based `users.User` model, `GET /api/v1/health/`, OpenAPI/Swagger
+### Phases 1–8 — Full MVP Implementation ✅
+- **Phase 1:** Django 5.2 LTS + DRF + Simple JWT (`token_blacklist`) + DRF Spectacular + PostgreSQL 16 + custom UUID email `users.User` + Expo/TS mobile scaffold.
+- **Phase 2:** Auth, profiles, rate limiting, `expo-secure-store`, single-flight refresh interceptor, RHF + Zod.
+- **Phase 3:** 11 seeded categories, `Listing` + `ListingImage`, Pillow validation, CRUD + soft delete.
+- **Phase 4:** Pagination, `ListingFilter`, PostgreSQL Haversine `nearby/`, **Explore** tab, filters modal.
+- **Phase 5:** `ExchangeRequest`, deadlock-free `Listing → ExchangeRequest` locking, dual-confirmation, PostgreSQL concurrency tests.
+- **Phase 6:** `Conversation` + `Message` (5s polling), `Notification`, 5-tab bar (**Home**, **Explore**, **List Item**, **Chats**, **Profile**).
+- **Phase 7:** `WishList`, `Review`, live `average_rating`, `REVIEW_REMINDER` notifications.
+- **Phase 8:** `Report`, `BlockedUser`, symmetric blocking, Django Admin moderation actions, anti-spam throttles.
+- **UI Redesign:** Matched to `ui referernce/` (`#FCFBF7`, `#006548`, `#E1F3E9`, `#D4FF91`, `#FFF1C6`, DM Sans).
 
-### Phase 2 — Authentication & User Profiles ✅
-- `apps.users.Profile`, rate-limited auth endpoints, `users/me/` (`GET`/`PATCH`/`DELETE`), public `users/{id}/`
-- Mobile `expo-secure-store`, single-flight Axios refresh interceptor, Zustand + TanStack Query + RHF + Zod, web testing support
+### Phase 9A — Local Deployment Preparation (`v0.1.0-beta.1`) ✅
+- [x] **AUD-001:** Cloudinary media adapter (`backend/apps/listings/media.py`) with local dev fallback, `quality="auto"`, `fetch_format="auto"`, `1280×1280` listing limit, `512×512` face-crop avatars, rollback cleanup on failure.
+- [x] **AUD-002:** `gunicorn==23.0.0`, `whitenoise==6.12.0` (`CompressedManifestStaticFilesStorage`), `backend/build.sh`, `render.yaml`, `SECURE_REDIRECT_EXEMPT` for `/api/v1/health/`, idempotent `seed_categories` command.
+- [x] **AUD-003:** Verified Render Free blocks SMTP ports 25/465/587. Implemented `BrevoHTTPSBackend` & `ResendHTTPSBackend` over port 443 (`backend/common/email_backends.py`) + `PASSWORD_RESET_TIMEOUT = 3600`.
+- [x] **AUD-004:** Strict release API URL validation (HTTPS + no localhost/private IPs), 60s cold-start timeout, transient-error refresh/hydration token preservation (`mobile/services/api.ts`, `mobile/app/_layout.tsx`).
+- [x] **AUD-005:** `mobile/eas.json` (`preview` APK + `production` AAB), `mobile/app.json` (`version: "0.1.0"`, `extra.releaseLabel: "0.1.0-beta.1"`, `com.free0.app`, `versionCode: 1`).
+- [x] **AUD-006:** `POST/DELETE /api/v1/users/me/avatar/` + removed arbitrary `avatar_url`/`avatar_storage_id` from `PATCH /users/me/` + avatar picker UI in `mobile/app/(app)/edit-profile.tsx`.
+- [x] **AUD-007:** `uvx pip-audit` found 43 CVEs in `pillow==12.3.0`; upgraded to `Pillow>=13.0,<14.0` (`13.0.0`), leaving 1 unfixed unreachable TIFF `ImageMath` CVE (`CVE-2026-137940`).
+- [x] **AUD-008:** Compressed `welcome-art.png` (`2.18 MB` → `470 KB`, 78.4% reduction) and switched to 4 subpath DM Sans imports.
+- [x] **AUD-009:** Individually documented all 17 npm audit advisories (build-time tooling only; `npm audit fix --force` avoided).
+- [x] **AUD-010:** Updated `mobile/app.json` colors (`#FCFBF7` / `#006548`) and added `expo-splash-screen` plugin.
+- [x] **AUD-011:** Added `NetworkStatusBanner` + `networkStore` for slow-server waking (>4s) and offline retry feedback.
+- [x] **Sentry:** Integrated `sentry-sdk[django]` (`backend/common/sentry.py`) and `@sentry/react-native` (`mobile/services/sentry.ts`) with strict PII scrubbing and zero tracing/profiling/replay.
+- [x] **Documentation:** Created/updated `PRODUCTION_READINESS.md`, `DEPLOYMENT_GUIDE.md`, `ENVIRONMENT_CONFIGURATION.md`, `TEST_PLAN.md`, `TEST_RESULTS.md`, `BUG_TRACKER.md`, `RELEASE_CHECKLIST.md`, `MONITORING_GUIDE.md`, `ROLLBACK_GUIDE.md`, `CHANGELOG.md`, `README.md`, `AGENTS.md`.
 
-### Phase 3 — Categories & Item Listings ✅
-- `apps.categories` (11 seeded MVP categories), `apps.listings` (`Listing`, `ListingImage`), Pillow image validation & storage adapter, CRUD + soft delete
+## Latest Verification Results
 
-### Phase 4 — Item Discovery ✅
-- Bounded pagination, `ListingFilter`, search/ordering, PostgreSQL Haversine `GET /api/v1/listings/nearby/`, **Explore** tab, filters modal, upgraded **Home** feed
+- Backend `manage.py check`, `makemigrations --check --dry-run`, `check --deploy --fail-level WARNING`, `collectstatic --dry-run`, `spectacular --validate --fail-on-warn`: **ALL PASS**
+- Backend `pytest`: **51/51 passed** (PostgreSQL 16.16; Cloudinary & email mocked)
+- Mobile `tsc --noEmit`: **PASS (0 errors)**
+- Mobile `expo-doctor`: **19/20 PASS** (only `react-native-web` minor mismatch, `AUD-012`)
+- Mobile `validateApiBaseUrl`: **11/11 assertions PASS**
+- Mobile `expo export --platform android` (`11 MB`) & `--platform web` (`8.9 MB`): **PASS**
 
-### Phase 5 — Exchange Engine ✅
-- `apps.exchanges` (`ExchangeRequest`), DB check constraints + partial unique active request index, deadlock-free `Listing → ExchangeRequest` lock ordering (ADR-015), multi-threaded PostgreSQL concurrency test
+## Next Steps (Pending User Approval)
 
-### Phase 6 — Communication (Messaging & In-App Notifications) ✅
-- `apps.chats` (`Conversation`, `Message`), `apps.notifications` (`Notification`), 5-tab mobile bar (**Home**, **Explore**, **List Item**, **Chats**, **Profile**), polling chat thread, unread badges
-
-### Phase 7 — Community (Wish Lists, Ratings & Reviews) ✅
-- `apps.wishlists` (`WishList`), `apps.reviews` (`Review`), live `average_rating`, `REVIEW_REMINDER` notifications, mobile Wish Lists & Reviews screens + star-rating modal
-
-### Phase 8 — Safety, Moderation, Security Review & Quality ✅
-- [x] `apps.moderation` app (`Report`, `BlockedUser`), DB constraints (`report_requires_target`, `unique_blocker_blocked`, `blocked_no_self_block`), migration `0001_initial` applied to PostgreSQL
-- [x] Django Admin moderation actions (`mark_resolved`, `mark_dismissed`, `hide_reported_listings`, `suspend_reported_users` with full JWT token revocation)
-- [x] Endpoints: `POST /api/v1/reports/` (rate-limited `15/h`), `GET /api/v1/users/blocked/`, `POST/DELETE /api/v1/users/{id}/block/`
-- [x] Symmetric blocking enforced across listing discovery/nearby, exchange create/accept (`403`), and chat messaging (`403`)
-- [x] Anti-spam throttle added on `POST /api/v1/exchanges/` (`30/h`)
-- [x] Backend tests (`backend/tests/test_moderation.py`) covering block/unblock, discovery hiding, exchange/chat blocking, report validation, self-report rejection, and rate limiting
-- [x] Mobile: `services/moderation.ts`, `ReportModal`, **Report Listing / Block User** controls on listing details, and **Blocked Users** screen linked from **Settings**
-- [x] Updated `DATABASE_SCHEMA.md`, `API_SPECIFICATION.md`, and `CHANGELOG.md`
-
-## Verification & Test Results
-
-### Passed
-- `manage.py migrate` — all migrations across all 9 local apps applied cleanly on PostgreSQL
-- `manage.py check` — `System check identified no issues (0 silenced).`
-- `manage.py check --deploy --fail-level WARNING` (production, 50+ char secret) — `System check identified no issues (0 silenced).`
-- `manage.py spectacular --validate --fail-on-warn` — exited 0 (no warnings)
-- Full backend `pytest` suite — **40 passed in 144.34s** (includes concurrency locking, auth/JWT/reset/rate limits, image validation, Haversine nearby, chats/notifications, wishlists/reviews, moderation/blocking)
-- `cd mobile && npm run typecheck` (`tsc --noEmit`) — exited 0
-- `cd mobile && EXPO_NO_TELEMETRY=1 npx expo export --platform web` — exited 0
-- `cd mobile && EXPO_NO_TELEMETRY=1 npx expo export --platform android` — bundled 1,423 modules to Hermes bytecode (`4.3MB`), exited 0
-
-### Remaining Pre-Launch Items (Phase 9 — After Approval)
-- Production deployment configuration: `gunicorn`, `whitenoise`, Render `render.yaml` / `build.sh`, Neon PostgreSQL `DATABASE_URL`, Cloudinary image storage adapter swap (`apps/listings/media.py`), real SMTP env vars (Brevo/Gmail App Password free tier), and `mobile/eas.json` for Android APK builds.
-- Full manual QA walkthrough on physical Android device via Expo Go / APK before beta distribution.
-- Review `npm audit` advisories (13 transitive Expo notices) before Play Store release.
+1. User creates free accounts on Neon, Cloudinary, Brevo, Sentry, and Expo.
+2. Push changes to GitHub (`origin/main`) and deploy Render Blueprint (`render.yaml`).
+3. Verify hosted endpoints, Cloudinary persistence, password reset email, and Sentry scrubbing.
+4. Configure EAS `preview` environment variables and run `eas build --platform android --profile preview`.
+5. Execute `docs/TEST_PLAN.md` across two accounts on a physical Android device.

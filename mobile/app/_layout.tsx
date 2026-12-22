@@ -1,28 +1,34 @@
-import {
-  DMSans_400Regular,
-  DMSans_500Medium,
-  DMSans_600SemiBold,
-  DMSans_700Bold,
-  useFonts,
-} from '@expo-google-fonts/dm-sans';
+import { DMSans_400Regular } from '@expo-google-fonts/dm-sans/400Regular';
+import { DMSans_500Medium } from '@expo-google-fonts/dm-sans/500Medium';
+import { DMSans_600SemiBold } from '@expo-google-fonts/dm-sans/600SemiBold';
+import { DMSans_700Bold } from '@expo-google-fonts/dm-sans/700Bold';
+import { useFonts } from '@expo-google-fonts/dm-sans/useFonts';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import axios from 'axios';
 import { Stack, useRouter, useSegments } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useRef } from 'react';
-import { ActivityIndicator, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
-import { colors } from '../constants/theme';
-import { setSessionExpiredHandler } from '../services/api';
+import { NetworkStatusBanner } from '../components/ui/NetworkStatusBanner';
+import { colors, fonts, spacing } from '../constants/theme';
+import { API_CONFIG_ERROR, setSessionExpiredHandler } from '../services/api';
 import { fetchMe } from '../services/auth';
+import { initSentry } from '../services/sentry';
 import { clearTokens, getAccessToken, getRefreshToken } from '../services/tokenStorage';
 import { useAuthStore } from '../store/authStore';
+
+initSentry();
 
 const queryClient = new QueryClient({
   defaultOptions: {
     queries: {
       retry: 1,
       staleTime: 30_000,
+    },
+    mutations: {
+      retry: 0,
     },
   },
 });
@@ -61,10 +67,16 @@ function AuthGate() {
         const me = await fetchMe();
         queryClient.setQueryData(['me'], me);
         setAuthenticated(true);
-      } catch {
-        await clearTokens();
-        queryClient.clear();
-        setAuthenticated(false);
+      } catch (err) {
+        // Only clear session on actual auth rejection; keep tokens during offline/cold start.
+        const status = axios.isAxiosError(err) ? err.response?.status : undefined;
+        if (status === 401 || status === 403) {
+          await clearTokens();
+          queryClient.clear();
+          setAuthenticated(false);
+        } else {
+          setAuthenticated(true);
+        }
       } finally {
         setHydrated(true);
       }
@@ -113,6 +125,17 @@ export default function RootLayout() {
     DMSans_700Bold,
   });
 
+  if (API_CONFIG_ERROR) {
+    return (
+      <SafeAreaProvider>
+        <View style={styles.configError}>
+          <Text style={styles.configTitle}>Configuration Error</Text>
+          <Text style={styles.configText}>{API_CONFIG_ERROR}</Text>
+        </View>
+      </SafeAreaProvider>
+    );
+  }
+
   if (!fontsLoaded) {
     return (
       <View style={styles.splash}>
@@ -125,6 +148,7 @@ export default function RootLayout() {
     <SafeAreaProvider>
       <QueryClientProvider client={queryClient}>
         <StatusBar style="dark" />
+        <NetworkStatusBanner />
         <AuthGate />
       </QueryClientProvider>
     </SafeAreaProvider>
@@ -137,5 +161,25 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     backgroundColor: colors.background,
+  },
+  configError: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: spacing.xl,
+    gap: spacing.sm,
+    backgroundColor: colors.background,
+  },
+  configTitle: {
+    fontFamily: fonts.bold,
+    fontSize: 20,
+    color: colors.error,
+  },
+  configText: {
+    fontFamily: fonts.regular,
+    fontSize: 14,
+    lineHeight: 20,
+    color: colors.textPrimary,
+    textAlign: 'center',
   },
 });

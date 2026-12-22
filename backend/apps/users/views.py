@@ -2,6 +2,7 @@
 from django.shortcuts import get_object_or_404
 from drf_spectacular.utils import extend_schema
 from rest_framework import status
+from rest_framework.parsers import FormParser, MultiPartParser
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.request import Request
 from rest_framework.response import Response
@@ -35,8 +36,10 @@ from .services import (
     blacklist_refresh_token,
     confirm_password_reset,
     deactivate_and_anonymize_user,
+    delete_user_avatar,
     register_user,
     request_password_reset,
+    update_user_avatar,
     update_user_profile,
 )
 
@@ -229,6 +232,45 @@ class MeView(APIView):
             {"detail": "Your account has been deleted."},
             status=status.HTTP_200_OK,
         )
+
+
+class MyAvatarView(APIView):
+    """Upload, replace, or delete the authenticated user's profile picture."""
+
+    parser_classes = [MultiPartParser, FormParser]
+    permission_classes = [IsAuthenticated]
+
+    @extend_schema(
+        tags=["Users"],
+        summary="Upload or replace profile picture",
+        request={
+            "multipart/form-data": {
+                "type": "object",
+                "properties": {
+                    "avatar": {"type": "string", "format": "binary"},
+                },
+                "required": ["avatar"],
+            }
+        },
+        responses={200: MeSerializer},
+    )
+    def post(self, request: Request) -> Response:
+        uploaded = request.FILES.get("avatar")
+        updated_user = update_user_avatar(
+            user=request.user,
+            uploaded_file=uploaded,
+            request=request,
+        )
+        return Response(MeSerializer(updated_user).data, status=status.HTTP_200_OK)
+
+    @extend_schema(
+        tags=["Users"],
+        summary="Remove profile picture",
+        responses={200: MeSerializer},
+    )
+    def delete(self, request: Request) -> Response:
+        updated_user = delete_user_avatar(user=request.user)
+        return Response(MeSerializer(updated_user).data, status=status.HTTP_200_OK)
 
 
 class PublicUserDetailView(APIView):

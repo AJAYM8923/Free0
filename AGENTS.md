@@ -38,9 +38,15 @@ Before starting any task or phase, read:
 - Never enable `DEBUG=True` in production.
 - Use short-lived JWT access tokens with refresh rotation and blacklisting.
 - Store mobile auth tokens in `expo-secure-store`, never plain `AsyncStorage`.
+- Never place backend secrets in `EXPO_PUBLIC_*` mobile environment variables.
 - Enforce ownership and object-level permissions on every protected endpoint.
 - Never expose exact residential addresses or exact coordinates publicly.
-- Validate uploaded image types and sizes on the backend.
+- Validate uploaded image types and sizes on the backend (and keep `Pillow>=13.0` patched).
+- Route production media uploads through Cloudinary (`USE_CLOUDINARY=True`); never rely on ephemeral hosting disks for user media.
+- Use HTTPS email APIs (`BrevoHTTPSBackend` / `ResendHTTPSBackend`) on Render Free (outbound SMTP ports 25/465/587 are blocked).
+- Keep Sentry configured with `sendDefaultPii=False`, `tracesSampleRate=0`, `profilesSampleRate=0`, and strict PII/secret scrubbing.
+- Never run `npm audit fix --force` against Expo SDK dependencies.
+- Never push to Git remotes, create external cloud resources, or initiate EAS cloud builds without explicit user approval.
 
 ## Backend & Frontend Standards
 

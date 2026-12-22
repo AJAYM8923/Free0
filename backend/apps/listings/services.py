@@ -178,7 +178,8 @@ def remove_listing_image(*, listing: Listing, image: ListingImage) -> None:
         )
     storage_id = image.storage_id
     image.delete()
-    delete_listing_image_file(storage_id)
+    if storage_id:
+        transaction.on_commit(lambda sid=storage_id: delete_listing_image_file(sid))
 
 
 @transaction.atomic

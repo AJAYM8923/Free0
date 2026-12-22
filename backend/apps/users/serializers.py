@@ -79,14 +79,16 @@ class MeSerializer(serializers.ModelSerializer):
 
 
 class UpdateMeSerializer(serializers.ModelSerializer):
-    """Editable profile fields for PATCH /users/me/."""
+    """Editable profile fields for PATCH /users/me/.
+
+    Avatar URLs and storage IDs are managed exclusively via /users/me/avatar/
+    to prevent arbitrary URL or storage ID injection.
+    """
 
     class Meta:
         model = Profile
         fields = (
             "display_name",
-            "avatar_url",
-            "avatar_storage_id",
             "bio",
             "city",
             "locality",

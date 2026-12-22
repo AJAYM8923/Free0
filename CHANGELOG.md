@@ -2,6 +2,26 @@
 
 All notable changes to Free0 will be documented in this file.
 
+## [0.1.0-beta.1] — Deployment Preparation (2026-12-22)
+
+### Added
+- **Backend production hosting:** Gunicorn (`--workers 1 --threads 4 --timeout 120`), WhiteNoise (`CompressedManifestStaticFilesStorage`), `backend/build.sh`, `render.yaml`, idempotent `seed_categories` management command, and `SECURE_REDIRECT_EXEMPT` for `/api/v1/health/`.
+- **Persistent media storage:** Cloudinary adapter (`backend/apps/listings/media.py`) with local dev fallback, automatic optimization, rollback cleanup on failure, and `REQUIRE_CLOUDINARY=True` guard in production.
+- **Profile picture upload (`AUD-006`):** `POST/DELETE /api/v1/users/me/avatar/` endpoint with ownership/type/size validation and post-commit cleanup; avatar picker UI integrated in `mobile/app/(app)/edit-profile.tsx`.
+- **HTTPS email delivery (`AUD-003`):** `BrevoHTTPSBackend` and `ResendHTTPSBackend` (`backend/common/email_backends.py`) for hosts blocking outbound SMTP (Render Free blocks ports 25/465/587), plus `PASSWORD_RESET_TIMEOUT = 3600`.
+- **Error monitoring:** Sentry integration for Django (`backend/common/sentry.py`) and React Native (`mobile/services/sentry.ts`) with strict PII/secret scrubbing and zero tracing/profiling/replay.
+- **Mobile release config & UX:** `mobile/eas.json` (`preview` APK + `production` AAB), `android.versionCode: 1`, `expo-splash-screen` plugin, strict release HTTPS URL validation, 60s cold-start timeout, transient-error token preservation, and `NetworkStatusBanner` (`AUD-004`, `AUD-005`, `AUD-010`, `AUD-011`).
+- **Regression tests & deployment docs:** `backend/tests/test_deployment_prep.py` (11 new tests; 51/51 total passing) plus `PRODUCTION_READINESS.md`, `DEPLOYMENT_GUIDE.md`, `ENVIRONMENT_CONFIGURATION.md`, `TEST_PLAN.md`, `TEST_RESULTS.md`, `BUG_TRACKER.md`, `RELEASE_CHECKLIST.md`, `MONITORING_GUIDE.md`, and `ROLLBACK_GUIDE.md`.
+
+### Changed
+- Optimized `mobile/assets/welcome-art.png` (`2.18 MB` → `470 KB`) and switched `mobile/app/_layout.tsx` to import only the 4 used DM Sans font weights (`AUD-008`).
+- Updated `mobile/app.json` theme colors to `#FCFBF7` background and `#006548` adaptive icon background (`AUD-010`).
+
+### Security
+- Upgraded `Pillow` from `12.3.0` to `13.0.0`, eliminating 42 of 43 `pip-audit` vulnerabilities (`AUD-007`).
+- Removed `avatar_url` and `avatar_storage_id` from `PATCH /api/v1/users/me/` to prevent arbitrary URL or storage ID injection.
+- Documented all 17 build-time `npm audit` advisories (`AUD-009`) and 1 unreachable upstream Pillow advisory (`CVE-2026-137940`).
+
 ## [Unreleased] — Phase 8: Safety, Moderation & Quality
 
 ### Added

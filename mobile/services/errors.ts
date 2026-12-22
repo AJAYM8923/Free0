@@ -8,8 +8,20 @@ export function getApiErrorMessage(
     return error instanceof Error ? error.message : fallback;
   }
 
+  if (error.code === 'ECONNABORTED' || error.message.toLowerCase().includes('timeout')) {
+    return 'Server took too long to respond (it may be waking up). Please try again.';
+  }
+
   if (!error.response) {
-    return 'Unable to reach the server. Check your network connection.';
+    return 'Unable to reach the server. Check your internet connection and try again.';
+  }
+
+  const status = error.response.status;
+  if (status === 429) {
+    return 'Too many requests. Please wait a moment and try again.';
+  }
+  if (status === 502 || status === 503 || status === 504) {
+    return 'The server is temporarily unavailable. Please try again in a moment.';
   }
 
   const data = error.response.data;

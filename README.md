@@ -16,6 +16,11 @@ Read these before making changes:
 - [`docs/API_SPECIFICATION.md`](docs/API_SPECIFICATION.md) — REST API specification (`/api/v1/`)
 - [`docs/UI_GUIDELINES.md`](docs/UI_GUIDELINES.md) — Brand tokens and UX guidelines
 - [`docs/MVP_REQUIREMENTS.md`](docs/MVP_REQUIREMENTS.md) — MVP scope and exclusions
+- [`docs/PRODUCTION_READINESS.md`](docs/PRODUCTION_READINESS.md) — Audit status (`AUD-001`–`AUD-012`) & dependency security review
+- [`docs/DEPLOYMENT_GUIDE.md`](docs/DEPLOYMENT_GUIDE.md) — Zero-cost Render + Neon + Cloudinary + Brevo + Sentry + EAS APK guide
+- [`docs/ENVIRONMENT_CONFIGURATION.md`](docs/ENVIRONMENT_CONFIGURATION.md) — Backend & mobile environment variable reference
+- [`docs/TEST_PLAN.md`](docs/TEST_PLAN.md) & [`docs/TEST_RESULTS.md`](docs/TEST_RESULTS.md) — QA plan & verified test results
+- [`docs/BUG_TRACKER.md`](docs/BUG_TRACKER.md), [`docs/MONITORING_GUIDE.md`](docs/MONITORING_GUIDE.md), [`docs/ROLLBACK_GUIDE.md`](docs/ROLLBACK_GUIDE.md), [`docs/RELEASE_CHECKLIST.md`](docs/RELEASE_CHECKLIST.md)
 
 ## Repository Structure
 

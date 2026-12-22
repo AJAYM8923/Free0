@@ -1,6 +1,9 @@
+import { Platform } from 'react-native';
+
 import {
   AuthResponse,
   DetailResponse,
+  PickedImageAsset,
   PublicUser,
   UpdateProfilePayload,
   UserMe,
@@ -81,5 +84,30 @@ export async function deleteMe(password: string): Promise<DetailResponse> {
 
 export async function fetchPublicUser(userId: string): Promise<PublicUser> {
   const { data } = await apiClient.get<PublicUser>(`/users/${userId}/`);
+  return data;
+}
+
+export async function uploadAvatar(asset: PickedImageAsset): Promise<UserMe> {
+  const formData = new FormData();
+  if (Platform.OS === 'web') {
+    const response = await fetch(asset.uri);
+    const blob = await response.blob();
+    formData.append('avatar', blob, asset.fileName);
+  } else {
+    formData.append('avatar', {
+      uri: asset.uri,
+      name: asset.fileName,
+      type: asset.mimeType,
+    } as unknown as Blob);
+  }
+
+  const { data } = await apiClient.post<UserMe>('/users/me/avatar/', formData, {
+    headers: { 'Content-Type': 'multipart/form-data' },
+  });
+  return data;
+}
+
+export async function deleteAvatar(): Promise<UserMe> {
+  const { data } = await apiClient.delete<UserMe>('/users/me/avatar/');
   return data;
 }

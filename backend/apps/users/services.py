@@ -5,6 +5,7 @@ from typing import Any
 from django.conf import settings
 from django.contrib.auth import authenticate
 from django.contrib.auth.tokens import default_token_generator
+from django.core.files.uploadedfile import UploadedFile
 from django.core.mail import send_mail
 from django.db import transaction
 from django.utils.encoding import force_bytes, force_str
@@ -16,6 +17,8 @@ from rest_framework_simplejwt.token_blacklist.models import (
     OutstandingToken,
 )
 from rest_framework_simplejwt.tokens import RefreshToken
+
+from apps.listings.media import delete_listing_image_file, save_avatar_image
 
 from .models import Profile, User
 
@@ -152,6 +155,60 @@ def update_user_profile(*, user: User, validated_data: dict[str, Any]) -> User:
     return User.objects.select_related("profile").get(pk=user.pk)
 
 
+def update_user_avatar(
+    *,
+    user: User,
+    uploaded_file: UploadedFile | None,
+    request: Any = None,
+) -> User:
+    """Validate, upload, and swap the authenticated user's profile picture.
+
+    Uploads the new image before modifying the database so storage failures
+    leave the existing avatar intact. Cleans up the previous image after commit.
+    """
+    if uploaded_file is None:
+        raise ValidationError({"avatar": "Please select an image file to upload."})
+
+    stored = save_avatar_image(
+        user_id=user.id,
+        uploaded_file=uploaded_file,
+        request=request,
+    )
+
+    try:
+        with transaction.atomic():
+            profile, _ = Profile.objects.select_for_update().get_or_create(user=user)
+            old_storage_id = profile.avatar_storage_id
+            profile.avatar_url = stored.url
+            profile.avatar_storage_id = stored.storage_id
+            profile.save(update_fields=["avatar_url", "avatar_storage_id", "updated_at"])
+            if old_storage_id and old_storage_id != stored.storage_id:
+                transaction.on_commit(
+                    lambda sid=old_storage_id: delete_listing_image_file(sid)
+                )
+    except Exception:
+        delete_listing_image_file(stored.storage_id)
+        raise
+
+    return User.objects.select_related("profile").get(pk=user.pk)
+
+
+@transaction.atomic
+def delete_user_avatar(*, user: User) -> User:
+    """Clear the authenticated user's profile picture and clean up stored media."""
+    profile, _ = Profile.objects.select_for_update().get_or_create(user=user)
+    old_storage_id = profile.avatar_storage_id
+    if profile.avatar_url or profile.avatar_storage_id:
+        profile.avatar_url = ""
+        profile.avatar_storage_id = ""
+        profile.save(update_fields=["avatar_url", "avatar_storage_id", "updated_at"])
+        if old_storage_id:
+            transaction.on_commit(
+                lambda sid=old_storage_id: delete_listing_image_file(sid)
+            )
+    return User.objects.select_related("profile").get(pk=user.pk)
+
+
 @transaction.atomic
 def deactivate_and_anonymize_user(*, user: User, password: str) -> None:
     """Verify password, anonymize PII, deactivate account, and revoke all tokens.
@@ -182,6 +239,7 @@ def deactivate_and_anonymize_user(*, user: User, password: str) -> None:
     )
 
     profile, _ = Profile.objects.get_or_create(user=user)
+    old_avatar_storage_id = profile.avatar_storage_id
     profile.display_name = "Deleted user"
     profile.avatar_url = ""
     profile.avatar_storage_id = ""
@@ -203,4 +261,8 @@ def deactivate_and_anonymize_user(*, user: User, password: str) -> None:
             "updated_at",
         ]
     )
+    if old_avatar_storage_id:
+        transaction.on_commit(
+            lambda sid=old_avatar_storage_id: delete_listing_image_file(sid)
+        )
     logger.info("User account deactivated and anonymized: user_id=%s", user.id)

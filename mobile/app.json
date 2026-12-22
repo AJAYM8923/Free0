@@ -3,18 +3,19 @@
     "name": "Free0",
     "slug": "free0",
     "scheme": "free0",
-    "version": "1.0.0",
+    "version": "0.1.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
-    "backgroundColor": "#F4F7F5",
+    "backgroundColor": "#FCFBF7",
     "ios": {
       "supportsTablet": true
     },
     "android": {
       "package": "com.free0.app",
+      "versionCode": 1,
       "adaptiveIcon": {
-        "backgroundColor": "#16A34A",
+        "backgroundColor": "#006548",
         "foregroundImage": "./assets/android-icon-foreground.png",
         "backgroundImage": "./assets/android-icon-background.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"
@@ -30,7 +31,7 @@
       [
         "expo-image-picker",
         {
-          "photosPermission": "Allow Free0 to access your photos so you can upload item pictures."
+          "photosPermission": "Allow Free0 to access your photos so you can upload item and profile pictures."
         }
       ],
       [
@@ -39,8 +40,21 @@
           "locationWhenInUsePermission": "Allow Free0 to use your approximate location to find nearby items."
         }
       ],
-      "expo-font"
+      "expo-font",
+      "@sentry/react-native",
+      [
+        "expo-splash-screen",
+        {
+          "image": "./assets/splash-icon.png",
+          "imageWidth": 200,
+          "resizeMode": "contain",
+          "backgroundColor": "#FCFBF7"
+        }
+      ]
     ],
+    "extra": {
+      "releaseLabel": "0.1.0-beta.1"
+    },
     "experiments": {
       "typedRoutes": true
     }
