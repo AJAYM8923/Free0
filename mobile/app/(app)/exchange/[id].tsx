@@ -5,6 +5,7 @@ import { useState } from 'react';
 import {
   ActivityIndicator,
   Modal,
+  Pressable,
   ScrollView,
   StyleSheet,
   Text,
@@ -19,6 +20,7 @@ import { ErrorBanner } from '../../../components/ui/ErrorBanner';
 import { ScreenHeader } from '../../../components/ui/ScreenHeader';
 import { colors, radius, spacing, typography } from '../../../constants/theme';
 import { fetchMe } from '../../../services/auth';
+import { submitReview } from '../../../services/community';
 import { getApiErrorMessage } from '../../../services/errors';
 import {
   acceptExchange,
@@ -38,6 +40,9 @@ export default function ExchangeDetailScreen() {
   );
   const [disputeOpen, setDisputeOpen] = useState(false);
   const [disputeReason, setDisputeReason] = useState('');
+  const [reviewOpen, setReviewOpen] = useState(false);
+  const [rating, setRating] = useState(5);
+  const [reviewComment, setReviewComment] = useState('');
 
   const { data: me } = useQuery({ queryKey: ['me'], queryFn: fetchMe });
   const {
@@ -85,6 +90,25 @@ export default function ExchangeDetailScreen() {
       setBanner({ tone: 'success', message: 'Exchange flagged as disputed.' });
     },
     onError: (err) => {
+      setBanner({ tone: 'error', message: getApiErrorMessage(err) });
+    },
+  });
+
+  const reviewMutation = useMutation({
+    mutationFn: () =>
+      submitReview({
+        exchange_request: id!,
+        rating,
+        comment: reviewComment.trim(),
+      }),
+    onSuccess: () => {
+      setReviewOpen(false);
+      setReviewComment('');
+      refreshAll();
+      setBanner({ tone: 'success', message: 'Thanks for leaving a review!' });
+    },
+    onError: (err) => {
+      setReviewOpen(false);
       setBanner({ tone: 'error', message: getApiErrorMessage(err) });
     },
   });
@@ -246,6 +270,14 @@ export default function ExchangeDetailScreen() {
             />
           )}
 
+          {exchange.status === 'COMPLETED' && (
+            <AppButton
+              label="Leave a Review"
+              variant="secondary"
+              onPress={() => setReviewOpen(true)}
+            />
+          )}
+
           {canConfirm && (
             <AppButton
               label="Report a Dispute"
@@ -255,6 +287,56 @@ export default function ExchangeDetailScreen() {
           )}
         </View>
       </ScrollView>
+
+      <Modal
+        visible={reviewOpen}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setReviewOpen(false)}
+      >
+        <View style={styles.modalBackdrop}>
+          <View style={styles.modalCard}>
+            <Text style={styles.modalTitle}>Rate your exchange</Text>
+            <View style={{ flexDirection: 'row', justifyContent: 'center', gap: spacing.sm }}>
+              {[1, 2, 3, 4, 5].map((star) => (
+                <Pressable
+                  key={star}
+                  onPress={() => setRating(star)}
+                  hitSlop={6}
+                  accessibilityRole="button"
+                  accessibilityLabel={`Rate ${star} stars`}
+                >
+                  <Ionicons
+                    name={star <= rating ? 'star' : 'star-outline'}
+                    size={32}
+                    color={star <= rating ? colors.warning : colors.textSecondary}
+                  />
+                </Pressable>
+              ))}
+            </View>
+            <AppInput
+              label="Comment (optional)"
+              placeholder="How was the exchange experience?"
+              multiline
+              maxLength={1000}
+              value={reviewComment}
+              onChangeText={setReviewComment}
+            />
+            <View style={styles.actions}>
+              <AppButton
+                label="Cancel"
+                variant="secondary"
+                onPress={() => setReviewOpen(false)}
+              />
+              <AppButton
+                label="Submit Review"
+                loading={reviewMutation.isPending}
+                onPress={() => reviewMutation.mutate()}
+              />
+            </View>
+          </View>
+        </View>
+      </Modal>
 
       <Modal
         visible={disputeOpen}

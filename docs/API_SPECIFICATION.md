@@ -105,13 +105,21 @@ All endpoints require authentication and enforce exchange-participant permission
 - `POST /api/v1/notifications/{id}/read/` — Marks a single owned notification read (`404` for others).
 - `POST /api/v1/notifications/read-all/` — Marks all caller notifications read.
 
+### Wish Lists (`/api/v1/wishlists/`)
+- `GET /api/v1/wishlists/` — Public list of active wish lists (`?search=`, `?category=`, `?mine=true` when authenticated).
+- `POST /api/v1/wishlists/` *(Auth)* — Create a wanted-item post.
+- `PATCH /api/v1/wishlists/{id}/` *(Auth, Owner)* — Update title, description, category, or `is_active`.
+- `DELETE /api/v1/wishlists/{id}/` *(Auth, Owner)* — Delete owned wish list post.
+
+### Reviews (`/api/v1/reviews/` & `/api/v1/users/{id}/reviews/`)
+- `POST /api/v1/reviews/` *(Auth, Exchange Participant)* — Submit 1–5 rating + optional comment after a `COMPLETED` exchange. `reviewed_user` is derived server-side; one review per participant per exchange (`409` on duplicate or incomplete).
+- `GET /api/v1/users/{id}/reviews/` *(Auth)* — Paginated reviews received by an active user.
+
 ---
 
 ## Planned Endpoints (Future Phases)
 
-### Community & Moderation (Phase 7–8)
-- `GET / POST / PATCH / DELETE /api/v1/wishlists/`
-- `POST /api/v1/reviews/` & `GET /api/v1/users/{id}/reviews/`
+### Safety & Moderation (Phase 8)
 - `POST /api/v1/reports/`
 - `POST / DELETE /api/v1/users/{id}/block/`
 

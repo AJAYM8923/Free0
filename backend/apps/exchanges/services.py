@@ -364,6 +364,13 @@ def confirm_exchange_completion(*, exchange_id: uuid.UUID, actor) -> ExchangeReq
                 message="Both participants confirmed completion. Thank you for reusing with Free0!",
                 related_resource_id=exchange.id,
             )
+            create_notification(
+                user_id=uid,
+                notification_type=NotificationType.REVIEW_REMINDER,
+                title="Leave a review",
+                message="Share feedback about your completed exchange to help build community trust.",
+                related_resource_id=exchange.id,
+            )
     return _reload_exchange(exchange.id)
 
 

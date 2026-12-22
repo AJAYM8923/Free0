@@ -193,3 +193,24 @@ export interface NotificationItem {
   is_read: boolean;
   created_at: string;
 }
+
+export interface WishListItem {
+  id: string;
+  user: ListingOwner;
+  category: Category;
+  title: string;
+  description: string;
+  is_active: boolean;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface ReviewItem {
+  id: string;
+  exchange_request: string;
+  reviewer: ListingOwner;
+  reviewed_user_id: string;
+  rating: number;
+  comment: string;
+  created_at: string;
+}

@@ -142,6 +142,16 @@ export default function ProfileTabScreen() {
               onPress={() => router.push('/(app)/exchange')}
             />
             <AppButton
+              label="Wish Lists"
+              variant="secondary"
+              onPress={() => router.push('/(app)/wishlists')}
+            />
+            <AppButton
+              label="My Reviews"
+              variant="ghost"
+              onPress={() => router.push(`/(app)/reviews/${me.id}`)}
+            />
+            <AppButton
               label="Notifications"
               variant="ghost"
               onPress={() => router.push('/(app)/notifications')}

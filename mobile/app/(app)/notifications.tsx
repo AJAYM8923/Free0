@@ -55,7 +55,10 @@ export default function NotificationsScreen() {
     if (!item.related_resource_id) return;
     if (item.notification_type === 'NEW_MESSAGE') {
       router.push(`/(app)/chat/${item.related_resource_id}`);
-    } else if (item.notification_type.startsWith('EXCHANGE_')) {
+    } else if (
+      item.notification_type.startsWith('EXCHANGE_') ||
+      item.notification_type === 'REVIEW_REMINDER'
+    ) {
       router.push(`/(app)/exchange/${item.related_resource_id}`);
     }
   };

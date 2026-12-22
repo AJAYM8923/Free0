@@ -21,6 +21,8 @@ urlpatterns = [
     path("api/v1/exchanges/", include("apps.exchanges.urls")),
     path("api/v1/conversations/", include("apps.chats.urls")),
     path("api/v1/notifications/", include("apps.notifications.urls")),
+    path("api/v1/wishlists/", include("apps.wishlists.urls")),
+    path("api/v1/reviews/", include("apps.reviews.urls")),
 ]
 
 if settings.DEBUG:

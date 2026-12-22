@@ -61,8 +61,12 @@ class MeSerializer(serializers.ModelSerializer):
         read_only_fields = fields
 
     def get_average_rating(self, obj: User) -> float | None:
-        # Populated once Reviews are implemented in Phase 7.
-        return None
+        from django.db.models import Avg
+
+        from apps.reviews.models import Review
+
+        avg = Review.objects.filter(reviewed_user=obj).aggregate(value=Avg("rating"))["value"]
+        return round(float(avg), 1) if avg is not None else None
 
     def get_completed_exchanges_count(self, obj: User) -> int:
         from django.db.models import Q
@@ -143,7 +147,12 @@ class PublicUserSerializer(serializers.ModelSerializer):
         read_only_fields = fields
 
     def get_average_rating(self, obj: User) -> float | None:
-        return None
+        from django.db.models import Avg
+
+        from apps.reviews.models import Review
+
+        avg = Review.objects.filter(reviewed_user=obj).aggregate(value=Avg("rating"))["value"]
+        return round(float(avg), 1) if avg is not None else None
 
     def get_completed_exchanges_count(self, obj: User) -> int:
         from django.db.models import Q

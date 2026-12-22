@@ -4,8 +4,8 @@ All models use **PostgreSQL**, **UTC timezone-aware timestamps**, and **UUID pri
 
 ## Status Legend
 
-- **Phase 1–6 (Implemented):** `User`, `Profile`, `Category`, `Listing`, `ListingImage`, `ExchangeRequest`, `Conversation`, `Message`, `Notification`
-- **Future Phases (Planned Spec):** `WishList`, `Review`, `Report`, `BlockedUser`
+- **Phase 1–7 (Implemented):** `User`, `Profile`, `Category`, `Listing`, `ListingImage`, `ExchangeRequest`, `Conversation`, `Message`, `Notification`, `WishList`, `Review`
+- **Future Phases (Planned Spec):** `Report`, `BlockedUser`
 
 ---
 
@@ -107,16 +107,16 @@ Stores image URLs and storage IDs only (no binary blobs in PostgreSQL).
 ### `notifications_notification` (Phase 6 — Implemented)
 `id (UUID)`, `user (FK -> User, CASCADE)`, `notification_type`, `title (120)`, `message (500)`, `related_resource_id (UUID, nullable, indexed)`, `is_read (indexed)`, `created_at`. Indexed on `(user, is_read, -created_at)`.
 
+### `wishlists_wishlist` (Phase 7 — Implemented)
+`id (UUID)`, `user (FK -> User, CASCADE)`, `category (FK -> Category, PROTECT)`, `title (120)`, `description (1000)`, `is_active (indexed)`, `created_at`, `updated_at`. Indexed on `(is_active, category, -created_at)`.
+
+### `reviews_review` (Phase 7 — Implemented)
+`id (UUID)`, `exchange_request (FK -> ExchangeRequest, PROTECT)`, `reviewer (FK -> User, PROTECT)`, `reviewed_user (FK -> User, PROTECT)`, `rating (1..5)`, `comment (1000)`, `created_at`.
+*Constraints:* Unique `(exchange_request, reviewer)`, check `rating BETWEEN 1 AND 5`, check `reviewer != reviewed_user`.
+
 ---
 
 ## Planned Models (Future Phases)
-
-### `WishList` (Phase 7)
-`id (UUID)`, `user (FK -> User)`, `title`, `description`, `category (FK -> Category)`, `is_active`, `created_at`, `updated_at`.
-
-### `Review` (Phase 7)
-`id (UUID)`, `exchange_request (FK -> ExchangeRequest)`, `reviewer (FK -> User)`, `reviewed_user (FK -> User)`, `rating (1..5)`, `comment`, `created_at`.
-*Constraint:* Unique `(exchange_request, reviewer)`, check `rating BETWEEN 1 AND 5`, check `reviewer != reviewed_user`.
 
 ### `Report` & `BlockedUser` (Phase 8)
 - `Report`: `id (UUID)`, `reporter (FK -> User)`, `reported_user (FK -> User, nullable)`, `reported_listing (FK -> Listing, nullable)`, `reason`, `description`, `status`, `created_at`, `resolved_at`.

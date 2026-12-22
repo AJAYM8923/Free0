@@ -2,6 +2,15 @@
 
 All notable changes to Free0 will be documented in this file.
 
+## [Unreleased] — Phase 7: Community (Wish Lists, Ratings & Reviews)
+
+### Added
+- `apps.wishlists` (`WishList`) with CRUD endpoints, owner-only permissions, category/search/`?mine=true` filters, and Django Admin.
+- `apps.reviews` (`Review`) with DB constraints (unique per exchange+reviewer, rating `1..5`, no self-review), server-derived `reviewed_user`, `COMPLETED`-only guard, and `GET /api/v1/users/{id}/reviews/`.
+- Live `average_rating` wired into `MeSerializer` and `PublicUserSerializer`, plus `REVIEW_REMINDER` notifications dispatched when an exchange completes.
+- Backend tests (`backend/tests/test_community.py`).
+- Mobile Wish Lists screens (`wishlists/index.tsx`, `wishlists/create.tsx`), User Reviews screen (`reviews/[userId].tsx`), inline star-rating modal on completed exchanges, and **Wish Lists** / **My Reviews** links on **Profile**.
+
 ## [Unreleased] — Phase 6: Communication (Messaging & In-App Notifications)
 
 ### Added
