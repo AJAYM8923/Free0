@@ -34,6 +34,7 @@ class ListingReadSerializer(serializers.ModelSerializer):
     category = CategorySerializer(read_only=True)
     owner = ListingOwnerSerializer(read_only=True)
     images = ListingImageSerializer(many=True, read_only=True)
+    distance_km = serializers.SerializerMethodField()
 
     class Meta:
         model = Listing
@@ -49,10 +50,31 @@ class ListingReadSerializer(serializers.ModelSerializer):
             "city",
             "locality",
             "images",
+            "distance_km",
             "created_at",
             "updated_at",
         )
         read_only_fields = fields
+
+    def get_distance_km(self, obj: Listing) -> float | None:
+        raw = getattr(obj, "distance_km", None)
+        if raw is None:
+            return None
+        # Round to 1 decimal place to avoid leaking exact home coordinates.
+        return round(float(raw), 1)
+
+
+class NearbyQuerySerializer(serializers.Serializer):
+    """Query parameter validation for GET /api/v1/listings/nearby/."""
+
+    lat = serializers.FloatField(min_value=-90.0, max_value=90.0)
+    lon = serializers.FloatField(min_value=-180.0, max_value=180.0)
+    radius_km = serializers.FloatField(
+        min_value=0.5,
+        max_value=500.0,
+        required=False,
+        default=25.0,
+    )
 
 
 class ListingCreateSerializer(serializers.Serializer):

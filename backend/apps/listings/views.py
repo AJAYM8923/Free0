@@ -1,14 +1,17 @@
 """API views for listings and listing images."""
 from django.db.models import Q
 from django.shortcuts import get_object_or_404
-from drf_spectacular.utils import extend_schema
-from rest_framework import generics, status
+from django_filters.rest_framework import DjangoFilterBackend
+from drf_spectacular.utils import OpenApiParameter, extend_schema
+from rest_framework import filters, generics, status
 from rest_framework.parsers import FormParser, JSONParser, MultiPartParser
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.request import Request
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from .filters import ListingFilter
+from .geo import filter_and_annotate_nearby
 from .models import Listing, ListingImage, ListingStatus
 from .permissions import IsListingOwnerOrReadOnly
 from .serializers import (
@@ -16,6 +19,7 @@ from .serializers import (
     ListingImageSerializer,
     ListingReadSerializer,
     ListingUpdateSerializer,
+    NearbyQuerySerializer,
 )
 from .services import (
     add_listing_images,
@@ -33,9 +37,18 @@ def _base_listing_queryset():
 
 
 class ListingListCreateView(generics.ListCreateAPIView):
-    """List available items or create a new swap/giveaway listing."""
+    """List/search/filter available items or create a new swap/giveaway listing."""
 
     parser_classes = [MultiPartParser, FormParser, JSONParser]
+    filter_backends = [
+        DjangoFilterBackend,
+        filters.SearchFilter,
+        filters.OrderingFilter,
+    ]
+    filterset_class = ListingFilter
+    search_fields = ["title", "description", "city", "locality"]
+    ordering_fields = ["created_at", "title"]
+    ordering = ["-created_at"]
 
     def get_permissions(self):
         if self.request.method == "GET":
@@ -55,7 +68,7 @@ class ListingListCreateView(generics.ListCreateAPIView):
 
     @extend_schema(
         tags=["Listings"],
-        summary="List available listings",
+        summary="List, search, and filter available listings",
         responses={200: ListingReadSerializer(many=True)},
     )
     def get(self, request: Request, *args, **kwargs) -> Response:
@@ -79,6 +92,52 @@ class ListingListCreateView(generics.ListCreateAPIView):
         )
         output = ListingReadSerializer(listing, context={"request": request})
         return Response(output.data, status=status.HTTP_201_CREATED)
+
+
+class NearbyListingsView(generics.ListAPIView):
+    """Return available listings within a radius sorted by approximate distance."""
+
+    serializer_class = ListingReadSerializer
+    permission_classes = [AllowAny]
+    authentication_classes: list = []
+    filter_backends = [DjangoFilterBackend, filters.SearchFilter]
+    filterset_class = ListingFilter
+    search_fields = ["title", "description", "city", "locality"]
+
+    def get_queryset(self):
+        if getattr(self, "swagger_fake_view", False):
+            return Listing.objects.none()
+
+        params = NearbyQuerySerializer(data=self.request.query_params)
+        params.is_valid(raise_exception=True)
+        qs = _base_listing_queryset().filter(
+            status=ListingStatus.AVAILABLE,
+            owner__is_active=True,
+        )
+        return filter_and_annotate_nearby(
+            qs,
+            latitude=params.validated_data["lat"],
+            longitude=params.validated_data["lon"],
+            radius_km=params.validated_data["radius_km"],
+        )
+
+    @extend_schema(
+        tags=["Listings"],
+        summary="Discover nearby listings",
+        parameters=[
+            OpenApiParameter("lat", float, required=True, description="Latitude (-90 to 90)"),
+            OpenApiParameter("lon", float, required=True, description="Longitude (-180 to 180)"),
+            OpenApiParameter(
+                "radius_km",
+                float,
+                required=False,
+                description="Search radius in km (0.5 to 500, default 25)",
+            ),
+        ],
+        responses={200: ListingReadSerializer(many=True)},
+    )
+    def get(self, request: Request, *args, **kwargs) -> Response:
+        return super().get(request, *args, **kwargs)
 
 
 class MyListingsView(generics.ListAPIView):

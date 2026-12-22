@@ -101,6 +101,7 @@ export interface Listing {
   city: string;
   locality: string;
   images: ListingImage[];
+  distance_km?: number | null;
   created_at: string;
   updated_at: string;
 }

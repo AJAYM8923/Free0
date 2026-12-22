@@ -32,6 +32,12 @@
         {
           "photosPermission": "Allow Free0 to access your photos so you can upload item pictures."
         }
+      ],
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "Allow Free0 to use your approximate location to find nearby items."
+        }
       ]
     ],
     "experiments": {

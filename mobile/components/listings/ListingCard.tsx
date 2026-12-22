@@ -15,6 +15,12 @@ export function ListingCard({ listing, onPress, showStatus = false }: ListingCar
   const cover = listing.images[0]?.image_url;
   const locationLabel = [listing.locality, listing.city].filter(Boolean).join(', ');
   const isGiveaway = listing.listing_type === 'GIVEAWAY';
+  const distanceLabel =
+    listing.distance_km != null
+      ? listing.distance_km < 1
+        ? '< 1 km'
+        : `${listing.distance_km.toFixed(1)} km`
+      : null;
 
   return (
     <Pressable
@@ -73,11 +79,11 @@ export function ListingCard({ listing, onPress, showStatus = false }: ListingCar
 
         <View style={styles.metaRow}>
           <Text style={styles.meta}>{formatCondition(listing.condition)}</Text>
-          {locationLabel ? (
+          {locationLabel || distanceLabel ? (
             <View style={styles.locationWrap}>
               <Ionicons name="location-outline" size={12} color={colors.textSecondary} />
               <Text style={styles.meta} numberOfLines={1}>
-                {locationLabel}
+                {distanceLabel ?? locationLabel}
               </Text>
             </View>
           ) : null}

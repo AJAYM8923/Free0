@@ -20,7 +20,26 @@ export interface CreateListingPayload {
   listing_type: ListingType;
   city: string;
   locality?: string;
+  latitude?: string;
+  longitude?: string;
   images: PickedImageAsset[];
+}
+
+export interface ListingQueryParams {
+  page?: number;
+  page_size?: number;
+  search?: string;
+  category?: string;
+  listing_type?: ListingType;
+  condition?: ItemCondition;
+  city?: string;
+  ordering?: '-created_at' | 'created_at' | 'title';
+}
+
+export interface NearbyQueryParams extends Omit<ListingQueryParams, 'ordering'> {
+  lat: number;
+  lon: number;
+  radius_km?: number;
 }
 
 export interface UpdateListingPayload {
@@ -58,9 +77,22 @@ export async function fetchCategories(): Promise<Category[]> {
   return data;
 }
 
-export async function fetchListings(page = 1): Promise<PaginatedResponse<Listing>> {
+export async function fetchListings(
+  paramsOrPage: number | ListingQueryParams = 1,
+): Promise<PaginatedResponse<Listing>> {
+  const params: ListingQueryParams =
+    typeof paramsOrPage === 'number' ? { page: paramsOrPage } : paramsOrPage;
   const { data } = await apiClient.get<PaginatedResponse<Listing>>('/listings/', {
-    params: { page },
+    params,
+  });
+  return data;
+}
+
+export async function fetchNearbyListings(
+  params: NearbyQueryParams,
+): Promise<PaginatedResponse<Listing>> {
+  const { data } = await apiClient.get<PaginatedResponse<Listing>>('/listings/nearby/', {
+    params,
   });
   return data;
 }
@@ -88,6 +120,10 @@ export async function createListing(payload: CreateListingPayload): Promise<List
   formData.append('listing_type', payload.listing_type);
   formData.append('city', payload.city);
   formData.append('locality', payload.locality ?? '');
+  if (payload.latitude && payload.longitude) {
+    formData.append('latitude', payload.latitude);
+    formData.append('longitude', payload.longitude);
+  }
   await appendImagesToFormData(formData, payload.images);
 
   const { data } = await apiClient.post<Listing>('/listings/', formData, {

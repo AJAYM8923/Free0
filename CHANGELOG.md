@@ -2,6 +2,13 @@
 
 All notable changes to Free0 will be documented in this file.
 
+## [Unreleased] — Phase 4: Item Discovery
+
+### Added
+- Bounded pagination (`common/pagination.py`, max `page_size=50`), `django-filter` `ListingFilter`, search/ordering on `GET /api/v1/listings/`, and `GET /api/v1/listings/nearby/` powered by PostgreSQL bounding-box + clamped Haversine (`apps/listings/geo.py`) returning privacy-rounded `distance_km`.
+- Backend discovery tests (`backend/tests/test_discovery.py`).
+- Mobile `expo-location` helper rounding device coordinates to ~1.1 km grid (`services/location.ts`), **Explore** tab (debounced search, Nearby toggle, Filters modal sheet, infinite scrolling), upgraded **Home** feed (city pill, search prompt, category rail, Swap/Giveaway chips, infinite scroll), optional approximate location attachment on **List Item**, and rounded distance display on `ListingCard`.
+
 ## [Unreleased] — Phase 3: Categories & Item Listings
 
 ### Added

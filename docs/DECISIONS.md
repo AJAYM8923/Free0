@@ -80,3 +80,9 @@
 - **Status:** Accepted
 - **Decision:** Ship 4 active tabs in Phase 3 (**Home**, **List Item**, **My Items**, **Profile**) and add **Explore** (Phase 4) and **Chats** (Phase 6) incrementally as those features are built.
 - **Reason:** Avoids presenting empty placeholder tabs before their real APIs exist.
+
+## ADR-014: Pure PostgreSQL Haversine + Coarse Location Rounding
+- **Date:** 2026-12-22
+- **Status:** Accepted
+- **Decision:** Implement nearby discovery using a bounding-box pre-filter and clamped Haversine ORM expression (`apps/listings/geo.py`) rather than PostGIS in MVP. On mobile, round captured coordinates to 2 decimal places (~1.1 km grid) before uploading (`services/location.ts`), and round returned `distance_km` to 1 decimal place.
+- **Reason:** Keeps MVP infrastructure zero-cost and PostGIS-free while preventing triangulation of exact residential addresses. Upgrade to PostGIS only when spatial query scale justifies it.

@@ -1,3 +1,4 @@
+import { Ionicons } from '@expo/vector-icons';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useRouter } from 'expo-router';
@@ -29,12 +30,15 @@ import {
 import { fetchMe } from '../../../services/auth';
 import { getApiErrorMessage } from '../../../services/errors';
 import { createListing, fetchCategories } from '../../../services/listings';
+import { CoarseCoordinates, getApproximateLocation } from '../../../services/location';
 import { PickedImageAsset } from '../../../types/api';
 
 export default function CreateListingScreen() {
   const router = useRouter();
   const queryClient = useQueryClient();
   const [images, setImages] = useState<PickedImageAsset[]>([]);
+  const [coords, setCoords] = useState<CoarseCoordinates | null>(null);
+  const [locating, setLocating] = useState(false);
   const [banner, setBanner] = useState<{ tone: 'error' | 'success'; message: string } | null>(
     null,
   );
@@ -82,11 +86,14 @@ export default function CreateListingScreen() {
     mutationFn: (values: ListingFormValues) =>
       createListing({
         ...values,
+        latitude: coords ? coords.latitude.toFixed(6) : undefined,
+        longitude: coords ? coords.longitude.toFixed(6) : undefined,
         images,
       }),
     onSuccess: (created) => {
       void queryClient.invalidateQueries({ queryKey: ['listings'] });
       setImages([]);
+      setCoords(null);
       reset({
         title: '',
         description: '',
@@ -281,6 +288,45 @@ export default function CreateListingScreen() {
             )}
           />
 
+          <Pressable
+            onPress={async () => {
+              if (coords) {
+                setCoords(null);
+                return;
+              }
+              setLocating(true);
+              setBanner(null);
+              try {
+                const next = await getApproximateLocation();
+                setCoords(next);
+              } catch (err) {
+                setBanner({
+                  tone: 'error',
+                  message:
+                    err instanceof Error ? err.message : 'Unable to get location.',
+                });
+              } finally {
+                setLocating(false);
+              }
+            }}
+            style={[styles.locationToggle, coords && styles.locationToggleActive]}
+          >
+            {locating ? (
+              <ActivityIndicator size="small" color={colors.primaryDark} />
+            ) : (
+              <Ionicons
+                name={coords ? 'checkmark-circle' : 'navigate-outline'}
+                size={18}
+                color={colors.primaryDark}
+              />
+            )}
+            <Text style={styles.locationToggleText}>
+              {coords
+                ? 'Approximate area attached (tap to clear)'
+                : 'Attach approximate area for nearby search (optional)'}
+            </Text>
+          </Pressable>
+
           <AppButton
             label="Publish Listing"
             onPress={handleSubmit((values) => {
@@ -387,5 +433,26 @@ const styles = StyleSheet.create({
   errorText: {
     ...typography.caption,
     color: colors.error,
+  },
+  locationToggle: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.md,
+    borderRadius: radius.md,
+    borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: colors.surface,
+  },
+  locationToggleActive: {
+    borderColor: colors.primary,
+    backgroundColor: colors.primarySoft,
+  },
+  locationToggleText: {
+    ...typography.caption,
+    color: colors.secondary,
+    fontWeight: '500',
+    flex: 1,
   },
 });

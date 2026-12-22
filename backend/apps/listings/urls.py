@@ -7,10 +7,12 @@ from .views import (
     ListingImagesUploadView,
     ListingListCreateView,
     MyListingsView,
+    NearbyListingsView,
 )
 
 urlpatterns = [
     path("", ListingListCreateView.as_view(), name="listings-list-create"),
+    path("nearby/", NearbyListingsView.as_view(), name="listings-nearby"),
     path("my/", MyListingsView.as_view(), name="listings-my"),
     path("<uuid:listing_id>/", ListingDetailView.as_view(), name="listings-detail"),
     path(

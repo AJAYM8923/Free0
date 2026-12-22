@@ -1,10 +1,13 @@
 import { Ionicons } from '@expo/vector-icons';
-import { useQuery } from '@tanstack/react-query';
+import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import { useRouter } from 'expo-router';
+import { useState } from 'react';
 import {
   ActivityIndicator,
   FlatList,
+  Pressable,
   RefreshControl,
+  ScrollView,
   StyleSheet,
   Text,
   View,
@@ -15,17 +18,53 @@ import { ListingCard } from '../../../components/listings/ListingCard';
 import { AppButton } from '../../../components/ui/AppButton';
 import { ErrorBanner } from '../../../components/ui/ErrorBanner';
 import { colors, radius, spacing, typography } from '../../../constants/theme';
+import { fetchMe } from '../../../services/auth';
 import { getApiErrorMessage } from '../../../services/errors';
-import { fetchListings } from '../../../services/listings';
+import { fetchCategories, fetchListings } from '../../../services/listings';
+import { ListingType } from '../../../types/api';
+
+function extractNextPage(nextUrl: string | null, currentPage: number): number | undefined {
+  return nextUrl ? currentPage + 1 : undefined;
+}
 
 export default function HomeTabScreen() {
   const router = useRouter();
-  const { data, isLoading, isError, error, isRefetching, refetch } = useQuery({
-    queryKey: ['listings', 'feed'],
-    queryFn: () => fetchListings(1),
+  const [selectedType, setSelectedType] = useState<ListingType | undefined>(undefined);
+
+  const { data: me } = useQuery({
+    queryKey: ['me'],
+    queryFn: fetchMe,
   });
 
-  const listings = data?.results ?? [];
+  const { data: categories = [] } = useQuery({
+    queryKey: ['categories'],
+    queryFn: fetchCategories,
+  });
+
+  const {
+    data,
+    isLoading,
+    isError,
+    error,
+    isRefetching,
+    refetch,
+    hasNextPage,
+    isFetchingNextPage,
+    fetchNextPage,
+  } = useInfiniteQuery({
+    queryKey: ['listings', 'home', selectedType ?? 'ALL'],
+    initialPageParam: 1,
+    queryFn: ({ pageParam }) =>
+      fetchListings({
+        page: pageParam,
+        listing_type: selectedType,
+        ordering: '-created_at',
+      }),
+    getNextPageParam: (lastPage, allPages) =>
+      extractNextPage(lastPage.next, allPages.length),
+  });
+
+  const listings = data?.pages.flatMap((page) => page.results) ?? [];
 
   return (
     <SafeAreaView style={styles.safeArea} edges={['top']}>
@@ -34,6 +73,14 @@ export default function HomeTabScreen() {
           <Text style={styles.brand}>Free0</Text>
           <Text style={styles.tagline}>Give. Get. Reuse.</Text>
         </View>
+        {me?.city ? (
+          <View style={styles.cityPill}>
+            <Ionicons name="location-outline" size={13} color={colors.primaryDark} />
+            <Text style={styles.cityPillText} numberOfLines={1}>
+              {me.locality || me.city}
+            </Text>
+          </View>
+        ) : null}
       </View>
 
       {isLoading ? (
@@ -46,6 +93,12 @@ export default function HomeTabScreen() {
           keyExtractor={(item) => item.id}
           contentContainerStyle={styles.listContent}
           ItemSeparatorComponent={() => <View style={{ height: spacing.md }} />}
+          onEndReachedThreshold={0.4}
+          onEndReached={() => {
+            if (hasNextPage && !isFetchingNextPage) {
+              void fetchNextPage();
+            }
+          }}
           refreshControl={
             <RefreshControl
               refreshing={isRefetching}
@@ -60,7 +113,72 @@ export default function HomeTabScreen() {
                   message={getApiErrorMessage(error, 'Could not load listings.')}
                 />
               )}
-              <Text style={styles.sectionTitle}>Community listings</Text>
+
+              <Pressable
+                onPress={() => router.push('/(app)/(tabs)/explore')}
+                accessibilityRole="button"
+                accessibilityLabel="Search and explore listings"
+                style={styles.searchPrompt}
+              >
+                <Ionicons name="search-outline" size={18} color={colors.textSecondary} />
+                <Text style={styles.searchPromptText}>Search items, books, tools...</Text>
+              </Pressable>
+
+              {categories.length > 0 && (
+                <ScrollView
+                  horizontal
+                  showsHorizontalScrollIndicator={false}
+                  contentContainerStyle={styles.categoryRail}
+                >
+                  {categories.map((cat) => (
+                    <Pressable
+                      key={cat.id}
+                      onPress={() =>
+                        router.push({
+                          pathname: '/(app)/(tabs)/explore',
+                          params: { category: cat.id },
+                        })
+                      }
+                      style={styles.catChip}
+                    >
+                      <Ionicons
+                        name={(cat.icon || 'grid-outline') as keyof typeof Ionicons.glyphMap}
+                        size={14}
+                        color={colors.primaryDark}
+                      />
+                      <Text style={styles.catChipText}>{cat.name}</Text>
+                    </Pressable>
+                  ))}
+                </ScrollView>
+              )}
+
+              <View style={styles.filterRow}>
+                {([
+                  { value: undefined, label: 'All' },
+                  { value: 'SWAP', label: 'Swaps' },
+                  { value: 'GIVEAWAY', label: 'Giveaways' },
+                ] as const).map((opt) => {
+                  const active = selectedType === opt.value;
+                  return (
+                    <Pressable
+                      key={opt.label}
+                      onPress={() => setSelectedType(opt.value)}
+                      style={[styles.typeChip, active && styles.typeChipActive]}
+                    >
+                      <Text
+                        style={[
+                          styles.typeChipText,
+                          active && styles.typeChipTextActive,
+                        ]}
+                      >
+                        {opt.label}
+                      </Text>
+                    </Pressable>
+                  );
+                })}
+              </View>
+
+              <Text style={styles.sectionTitle}>Recently added</Text>
             </View>
           }
           renderItem={({ item }) => (
@@ -69,13 +187,20 @@ export default function HomeTabScreen() {
               onPress={() => router.push(`/(app)/listing/${item.id}`)}
             />
           )}
+          ListFooterComponent={
+            isFetchingNextPage ? (
+              <View style={styles.footerLoader}>
+                <ActivityIndicator size="small" color={colors.primary} />
+              </View>
+            ) : undefined
+          }
           ListEmptyComponent={
             !isError ? (
               <View style={styles.emptyCard}>
                 <View style={styles.emptyIcon}>
                   <Ionicons name="leaf-outline" size={28} color={colors.primaryDark} />
                 </View>
-                <Text style={styles.emptyTitle}>No items listed yet</Text>
+                <Text style={styles.emptyTitle}>No items here yet</Text>
                 <Text style={styles.emptyBody}>
                   Be the first in your neighborhood to swap an unused item or give
                   something away for free.
@@ -99,12 +224,16 @@ const styles = StyleSheet.create({
     backgroundColor: colors.background,
   },
   header: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
     paddingHorizontal: spacing.xl,
     paddingTop: spacing.md,
     paddingBottom: spacing.sm,
     borderBottomWidth: 1,
     borderBottomColor: colors.border,
     backgroundColor: colors.surface,
+    gap: spacing.md,
   },
   brand: {
     ...typography.title,
@@ -114,6 +243,21 @@ const styles = StyleSheet.create({
     ...typography.caption,
     color: colors.primary,
     fontWeight: '600',
+  },
+  cityPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    backgroundColor: colors.primarySoft,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.xs + 2,
+    borderRadius: radius.pill,
+    maxWidth: 160,
+  },
+  cityPillText: {
+    ...typography.label,
+    color: colors.primaryDark,
+    fontSize: 12,
   },
   centered: {
     flex: 1,
@@ -128,12 +272,75 @@ const styles = StyleSheet.create({
     gap: spacing.md,
     marginBottom: spacing.md,
   },
+  searchPrompt: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+    backgroundColor: colors.surface,
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: radius.md,
+    paddingHorizontal: spacing.md,
+    minHeight: 46,
+  },
+  searchPromptText: {
+    ...typography.body,
+    color: colors.textSecondary,
+    fontSize: 14,
+  },
+  categoryRail: {
+    gap: spacing.sm,
+  },
+  catChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    backgroundColor: colors.surface,
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: radius.pill,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.sm,
+  },
+  catChipText: {
+    ...typography.caption,
+    color: colors.secondary,
+    fontWeight: '500',
+  },
+  filterRow: {
+    flexDirection: 'row',
+    gap: spacing.sm,
+  },
+  typeChip: {
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.xs + 2,
+    borderRadius: radius.pill,
+    backgroundColor: colors.surface,
+    borderWidth: 1,
+    borderColor: colors.border,
+  },
+  typeChipActive: {
+    backgroundColor: colors.secondary,
+    borderColor: colors.secondary,
+  },
+  typeChipText: {
+    ...typography.label,
+    fontSize: 12,
+    color: colors.secondary,
+  },
+  typeChipTextActive: {
+    color: colors.white,
+  },
   sectionTitle: {
     ...typography.subtitle,
     color: colors.secondary,
   },
+  footerLoader: {
+    paddingVertical: spacing.lg,
+    alignItems: 'center',
+  },
   emptyCard: {
-    marginTop: spacing.xxl,
+    marginTop: spacing.xl,
     backgroundColor: colors.surface,
     borderWidth: 1,
     borderColor: colors.border,

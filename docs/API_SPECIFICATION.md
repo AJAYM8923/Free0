@@ -62,10 +62,14 @@ All public auth endpoints are rate-limited (`auth_register`: `10/h`, `auth_login
 ### Categories (`/api/v1/categories/`)
 - `GET /api/v1/categories/` — Public list of active categories ordered by `sort_order, name`.
 
-### Listings (`/api/v1/listings/`)
-Public responses exclude `latitude`, `longitude`, `owner.email`, and `images[].storage_id`.
+### Listings & Discovery (`/api/v1/listings/`)
+Public responses exclude `latitude`, `longitude`, `owner.email`, and `images[].storage_id`. Distances returned by `/nearby/` are rounded to 1 decimal place.
 
-- `GET /api/v1/listings/` — Public paginated list of `AVAILABLE` listings from active users.
+- `GET /api/v1/listings/` — Public paginated list of `AVAILABLE` listings (`page`, `page_size` max `50`). Supports:
+  - `search` (`title`, `description`, `city`, `locality`)
+  - `category` (UUID), `category_slug`, `listing_type` (`SWAP` | `GIVEAWAY`), `condition`, `city`
+  - `ordering` (`created_at`, `-created_at`, `title`)
+- `GET /api/v1/listings/nearby/` — Public paginated nearby listings (`lat`, `lon`, optional `radius_km` `0.5..500`, default `25`). Supports the same `search` and filter params; returns rounded `distance_km` sorted nearest-first.
 - `POST /api/v1/listings/` *(Auth)* — Create a listing (`multipart/form-data` with up to 6 `images` or JSON). Validates JPG/JPEG/PNG/WEBP, 5 MB max each, Pillow integrity check.
 - `GET /api/v1/listings/my/` *(Auth)* — Authenticated owner's non-removed listings (optional `?status=` filter).
 - `GET /api/v1/listings/{id}/` — Public for `AVAILABLE`; owner may view own `INACTIVE`/`RESERVED`/`COMPLETED`.
@@ -78,9 +82,10 @@ Public responses exclude `latitude`, `longitude`, `owner.email`, and `images[].s
 
 ## Planned Endpoints (Future Phases)
 
-### Discovery (Phase 4)
-- `GET /api/v1/listings/nearby/`
-- Search, category/type/condition/distance filters, sorting on `GET /api/v1/listings/`
+### Exchanges (Phase 5)
+- `POST /api/v1/exchanges/`
+- `GET /api/v1/exchanges/`, `/sent/`, `/received/`, `/{id}/`
+- `POST /api/v1/exchanges/{id}/{accept,reject,cancel,complete}/`
 
 ### Users (Phase 8)
 - `POST /api/v1/users/{id}/block/`
